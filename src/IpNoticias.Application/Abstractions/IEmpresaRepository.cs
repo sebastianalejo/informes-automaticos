@@ -1,0 +1,12 @@
+using IpNoticias.Domain.Entities;
+
+namespace IpNoticias.Application.Abstractions;
+
+public interface IEmpresaRepository
+{
+    Task<IReadOnlyList<Empresa>> ObtenerTodasAsync(CancellationToken cancellationToken = default);
+
+    Task<Empresa?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task CrearAsync(Empresa empresa, CancellationToken cancellationToken = default);
+}

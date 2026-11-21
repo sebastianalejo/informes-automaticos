@@ -1,0 +1,93 @@
+using System.Globalization;
+using IpNoticias.Api.Contracts;
+using IpNoticias.Application.Models;
+using IpNoticias.Domain.Entities;
+
+namespace IpNoticias.Api.Mapeo;
+
+public static class Mapeador
+{
+    public static EmpresaResponse ToResponse(Empresa empresa)
+        => new(empresa.Id, empresa.Nombre, empresa.Activa, empresa.CreadoEn);
+
+    public static GrupoResponse ToResponse(GrupoContacto grupo)
+        => new(grupo.Id, grupo.EmpresaId, grupo.Nombre, grupo.Activo, grupo.CreadoEn);
+
+    public static DestinatarioResponse ToResponse(Destinatario destinatario)
+        => new(destinatario.Id, destinatario.GrupoId, destinatario.Nombre, destinatario.Email, destinatario.Activo);
+
+    public static PlantillaResponse ToResumen(Plantilla plantilla)
+        => new(plantilla.Id, plantilla.Nombre, plantilla.Version, plantilla.Activa, plantilla.CreadoEn);
+
+    public static PlantillaDetalleResponse ToDetalle(Plantilla plantilla)
+        => new(plantilla.Id, plantilla.Nombre, plantilla.Version, plantilla.Html, plantilla.Activa, plantilla.CreadoEn);
+
+    public static InformeResponse ToResponse(InformeResumen resumen, Programacion? programacion = null)
+        => new(
+            resumen.Id,
+            resumen.Nombre,
+            resumen.EmpresaId,
+            resumen.Empresa,
+            resumen.PlantillaId,
+            resumen.Plantilla,
+            resumen.GrupoId,
+            resumen.Grupo,
+            resumen.Periodicidad.ToString(),
+            resumen.RequiereRevision,
+            resumen.Activo,
+            resumen.ProximaEjecucionUtc,
+            resumen.UltimoEstado?.ToString(),
+            resumen.UltimaEjecucionUtc,
+            programacion is null
+                ? null
+                : new ProgramacionResponse(
+                    programacion.HoraLocal.ToString("HH:mm", CultureInfo.InvariantCulture),
+                    programacion.DiaDelMes,
+                    programacion.ProximaEjecucionUtc,
+                    programacion.Activa));
+
+    public static EjecucionResponse ToResponse(EjecucionResumen resumen)
+        => new(
+            resumen.Id,
+            resumen.InformeId,
+            resumen.Informe,
+            resumen.EmpresaId,
+            resumen.Empresa,
+            resumen.PeriodoDesde,
+            resumen.PeriodoHasta,
+            resumen.Estado.ToString(),
+            resumen.Origen.ToString(),
+            resumen.Intentos,
+            resumen.MaxIntentos,
+            resumen.UltimoError,
+            resumen.CreadoEn,
+            resumen.EnviadoEn,
+            resumen.TieneDocumentos);
+
+    public static EjecucionResponse ToResponse(Ejecucion ejecucion, Informe informe, Empresa empresa)
+        => new(
+            ejecucion.Id,
+            ejecucion.InformeId,
+            informe.Nombre,
+            empresa.Id,
+            empresa.Nombre,
+            ejecucion.PeriodoDesde,
+            ejecucion.PeriodoHasta,
+            ejecucion.Estado.ToString(),
+            ejecucion.Origen.ToString(),
+            ejecucion.Intentos,
+            ejecucion.MaxIntentos,
+            ejecucion.UltimoError,
+            ejecucion.CreadoEn,
+            ejecucion.EnviadoEn,
+            ejecucion.TieneDocumentos);
+
+    public static DestinatarioEjecucionResponse ToResponse(EjecucionDestinatario destinatario)
+        => new(
+            destinatario.Id,
+            destinatario.Nombre,
+            destinatario.Email,
+            destinatario.Enviado,
+            destinatario.Error,
+            destinatario.EnviadoEn);
+}

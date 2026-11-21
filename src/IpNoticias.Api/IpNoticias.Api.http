@@ -1,0 +1,68 @@
+@IpNoticias.Api_HostAddress = http://localhost:5080
+
+### Salud
+GET {{IpNoticias.Api_HostAddress}}/api/health
+Accept: application/json
+
+### Estado de los datos de demostración
+GET {{IpNoticias.Api_HostAddress}}/api/demo/estado
+Accept: application/json
+
+### Empresas
+GET {{IpNoticias.Api_HostAddress}}/api/empresas
+Accept: application/json
+
+### Informes (incluye próxima ejecución y último estado)
+GET {{IpNoticias.Api_HostAddress}}/api/informes
+Accept: application/json
+
+### Detalle del informe diario de Grupo Andino
+GET {{IpNoticias.Api_HostAddress}}/api/informes/66666666-6666-6666-6666-666666666666
+Accept: application/json
+
+### Ejecutar ahora el informe diario
+POST {{IpNoticias.Api_HostAddress}}/api/informes/66666666-6666-6666-6666-666666666666/ejecutar
+Content-Type: application/json
+
+{}
+
+### Reprogramar el informe diario a las 08:00 (hora Lima)
+POST {{IpNoticias.Api_HostAddress}}/api/informes/66666666-6666-6666-6666-666666666666/programacion
+Content-Type: application/json
+
+{
+  "hora": "08:00",
+  "diaDelMes": null
+}
+
+### Ejecuciones
+GET {{IpNoticias.Api_HostAddress}}/api/ejecuciones?limite=20
+Accept: application/json
+
+### Ejecuciones enviadas
+GET {{IpNoticias.Api_HostAddress}}/api/ejecuciones?estado=Enviado&limite=20
+Accept: application/json
+
+### Aprobar una ejecución pendiente de revisión (reemplazar el id)
+POST {{IpNoticias.Api_HostAddress}}/api/ejecuciones/00000000-0000-0000-0000-000000000000/aprobar
+Content-Type: application/json
+
+{}
+
+### Reintentar una ejecución con error (reemplazar el id)
+POST {{IpNoticias.Api_HostAddress}}/api/ejecuciones/00000000-0000-0000-0000-000000000000/reintentar
+Content-Type: application/json
+
+{}
+
+### Descargar el PDF de una ejecución (reemplazar el id)
+GET {{IpNoticias.Api_HostAddress}}/api/ejecuciones/00000000-0000-0000-0000-000000000000/pdf
+
+### Descargar el Excel de una ejecución (reemplazar el id)
+GET {{IpNoticias.Api_HostAddress}}/api/ejecuciones/00000000-0000-0000-0000-000000000000/excel
+
+### Reiniciar los datos de demostración
+POST {{IpNoticias.Api_HostAddress}}/api/demo/reiniciar
+Content-Type: application/json
+
+{}
