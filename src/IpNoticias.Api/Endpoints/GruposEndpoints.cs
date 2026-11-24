@@ -55,6 +55,41 @@ public static class GruposEndpoints
                 : Results.Ok(Mapeador.ToResponse(grupo));
         });
 
+        grupos.MapDelete("/{id:guid}", async (
+            Guid id,
+            IGrupoRepository repositorio,
+            CancellationToken ct) =>
+        {
+            var grupo = await repositorio.ObtenerPorIdAsync(id, ct);
+            if (grupo is null)
+            {
+                return Results.NotFound(new { mensaje = $"No existe el grupo {id}." });
+            }
+
+            var destinatarios = await repositorio.ObtenerDestinatariosAsync(id, ct);
+            if (destinatarios.Count > 0)
+            {
+                return Results.Conflict(new
+                {
+                    mensaje = "No se puede eliminar el grupo porque tiene destinatarios asociados. Elimina primero sus destinatarios."
+                });
+            }
+
+            var eliminado = await repositorio.EliminarAsync(id, ct);
+            if (eliminado)
+            {
+                return Results.NoContent();
+            }
+
+            var destinatariosTrasComprobacion = await repositorio.ObtenerDestinatariosAsync(id, ct);
+            return destinatariosTrasComprobacion.Count > 0
+                ? Results.Conflict(new
+                {
+                    mensaje = "No se puede eliminar el grupo porque tiene destinatarios asociados. Elimina primero sus destinatarios."
+                })
+                : Results.NotFound(new { mensaje = $"No existe el grupo {id}." });
+        });
+
         grupos.MapGet("/{id:guid}/destinatarios", async (
             Guid id,
             IGrupoRepository repositorio,

@@ -10,6 +10,8 @@ public interface IGrupoRepository
 
     Task CrearAsync(GrupoContacto grupo, CancellationToken cancellationToken = default);
 
+    Task<bool> EliminarAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Destinatario>> ObtenerDestinatariosAsync(Guid grupoId, CancellationToken cancellationToken = default);
 
     Task<Destinatario?> ObtenerDestinatarioAsync(Guid id, CancellationToken cancellationToken = default);

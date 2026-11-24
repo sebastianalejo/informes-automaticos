@@ -1,0 +1,16 @@
+namespace IpNoticias.Web.Services;
+
+public interface IApiClient
+{
+    Task<IReadOnlyList<EmpresaDto>> ObtenerEmpresasAsync(CancellationToken cancellationToken = default);
+    Task<EmpresaDto?> ObtenerEmpresaAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<EmpresaDto> CrearEmpresaAsync(CrearEmpresaDto request, CancellationToken cancellationToken = default);
+    Task EliminarEmpresaAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<GrupoDto>> ObtenerGruposPorEmpresaAsync(Guid empresaId, CancellationToken cancellationToken = default);
+    Task<GrupoDto?> ObtenerGrupoAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<GrupoDto> CrearGrupoAsync(Guid empresaId, CrearGrupoDto request, CancellationToken cancellationToken = default);
+    Task EliminarGrupoAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<DestinatarioDto>> ObtenerDestinatariosAsync(Guid grupoId, CancellationToken cancellationToken = default);
+    Task<DestinatarioDto> CrearDestinatarioAsync(Guid grupoId, CrearDestinatarioDto request, CancellationToken cancellationToken = default);
+    Task EliminarDestinatarioAsync(Guid id, CancellationToken cancellationToken = default);
+}

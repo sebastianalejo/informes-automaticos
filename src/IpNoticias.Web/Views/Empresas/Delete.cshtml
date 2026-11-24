@@ -1,0 +1,28 @@
+@model IpNoticias.Web.Models.EmpresaDeleteViewModel
+@{
+	ViewData["Title"] = "Eliminar empresa";
+}
+
+<div class="breadcrumb-line"><a asp-action="Index">Empresas</a><span>/</span><span>Eliminar empresa</span></div>
+
+<div class="confirm-panel">
+	<div class="confirm-mark">!</div>
+	<p class="eyebrow">Acción protegida</p>
+	<h1>¿Eliminar empresa?</h1>
+
+	@if (Model.GruposCount > 0)
+	{
+		<p>La empresa <strong>@Model.Empresa.Nombre</strong> no puede eliminarse porque tiene <strong>@Model.GruposCount grupo(s) de contacto</strong> asociado(s).</p>
+		<div class="limitation-note"><strong>Acción necesaria:</strong> gestiona primero los grupos de contacto asociados. No se eliminarán grupos ni destinatarios automáticamente.</div>
+		<div class="form-actions"><a class="btn btn-primary" asp-action="Details" asp-route-id="@Model.Empresa.Id">Volver a la empresa</a></div>
+	}
+	else
+	{
+		<p>Se eliminará <strong>@Model.Empresa.Nombre</strong>. Esta acción no se puede deshacer.</p>
+		<div class="confirm-record"><strong>@Model.Empresa.Nombre</strong><span>@Model.Empresa.Id</span></div>
+		<form asp-action="DeleteConfirmed" method="post">
+			<input type="hidden" name="id" value="@Model.Empresa.Id" />
+			<div class="form-actions"><a class="btn btn-light" asp-action="Index">Cancelar</a><button type="submit" class="btn btn-danger">Sí, eliminar</button></div>
+		</form>
+	}
+</div>

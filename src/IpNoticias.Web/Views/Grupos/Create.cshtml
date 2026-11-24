@@ -1,0 +1,8 @@
+@model IpNoticias.Web.Models.GrupoFormViewModel
+@{
+	ViewData["Title"] = "Nuevo grupo";
+}
+<div class="breadcrumb-line"><a asp-controller="Empresas" asp-action="Details" asp-route-id="@Model.EmpresaId">Empresa</a><span>/</span><span>Nuevo grupo</span></div>
+<div class="page-heading compact-heading"><div><p class="eyebrow">Grupos de contacto</p><h1>Nuevo grupo</h1><p class="page-description">Crea un grupo para organizar los destinatarios de la empresa.</p></div></div>
+<div class="form-panel"><form asp-action="Create" method="post"><input asp-for="EmpresaId" type="hidden" /><div asp-validation-summary="ModelOnly" class="validation-summary"></div><div class="mb-4"><label asp-for="Nombre" class="form-label"></label><input asp-for="Nombre" class="form-control" placeholder="Ej. Dirección general" /><span asp-validation-for="Nombre" class="text-danger"></span></div><div class="form-actions"><a class="btn btn-light" asp-controller="Empresas" asp-action="Details" asp-route-id="@Model.EmpresaId">Cancelar</a><button type="submit" class="btn btn-primary">Guardar grupo</button></div></form></div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
