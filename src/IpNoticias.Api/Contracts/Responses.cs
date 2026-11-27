@@ -68,4 +68,7 @@ public sealed record DestinatarioEjecucionResponse(
 
 public sealed record EjecucionDetalleResponse(
     EjecucionResponse Ejecucion,
-    IReadOnlyList<DestinatarioEjecucionResponse> Destinatarios);
+    IReadOnlyList<DestinatarioEjecucionResponse> Destinatarios,
+    ArchivosEjecucionResponse? Archivos = null);
+
+public sealed record ArchivosEjecucionResponse(bool Pdf, bool Excel, bool Html);

@@ -91,6 +91,61 @@ public sealed class EjecucionesController(
     public Task<IActionResult> Reintentar([FromRoute] Guid id, CancellationToken cancellationToken) =>
         AplicarAsync(id, apiClient.ReintentarEjecucionAsync, "La ejecución volvió a la cola.", cancellationToken);
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Regenerar([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        AplicarAsync(id, apiClient.RegenerarEjecucionAsync, "La ejecución volvió a la cola para generar sus archivos.", cancellationToken);
+
+    [HttpGet]
+    public Task<IActionResult> Pdf([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        EntregarArchivoAsync(id, "pdf", "application/pdf", "pdf", cancellationToken);
+
+    [HttpGet]
+    public Task<IActionResult> Excel([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        EntregarArchivoAsync(id, "excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx", cancellationToken);
+
+    [HttpGet]
+    public Task<IActionResult> Html([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        EntregarArchivoAsync(id, "html", "text/html; charset=utf-8", "html", cancellationToken);
+
+    private async Task<IActionResult> EntregarArchivoAsync(
+        Guid id, string formato, string tipoContenido, string extension, CancellationToken cancellationToken)
+    {
+        if (id == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "no-store";
+
+        try
+        {
+            var archivo = await apiClient.ObtenerArchivoAsync(id, formato, cancellationToken);
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+            if (formato == "html")
+            {
+                Response.Headers.ContentDisposition = "inline";
+                Response.Headers.ContentSecurityPolicy =
+                    "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'";
+                Response.Headers["Referrer-Policy"] = "no-referrer";
+                return File(archivo.Contenido, tipoContenido);
+            }
+
+            var nombre = string.IsNullOrWhiteSpace(archivo.NombreDescarga) ? $"informe_{id:N}.{extension}" : archivo.NombreDescarga;
+            return File(archivo.Contenido, tipoContenido, nombre);
+        }
+        catch (ApiException exception) when (exception.StatusCode == (int)HttpStatusCode.NotFound)
+        {
+            return NotFound(exception.Message);
+        }
+        catch (Exception exception) when (EsErrorDeApi(exception, cancellationToken))
+        {
+            logger.LogWarning(exception, "No se pudo abrir el archivo {Formato} de la ejecución {EjecucionId}.", formato, id);
+            return StatusCode(StatusCodes.Status502BadGateway, "No se pudo obtener el archivo. Intenta abrirlo de nuevo.");
+        }
+    }
+
     private async Task<IActionResult> AplicarAsync(
         Guid id,
         Func<Guid, CancellationToken, Task> operacion,

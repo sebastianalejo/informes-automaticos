@@ -167,8 +167,8 @@
                             <td class="text-end actions-cell">
                                 @if (ejecucion.TieneDocumentos)
                                 {
-                                    <a class="btn btn-sm btn-outline-secondary" href="@UrlApi(Model.ApiBaseUrl, $"api/ejecuciones/{ejecucion.Id}/pdf")" target="_blank" rel="noopener">PDF</a>
-                                    <a class="btn btn-sm btn-outline-secondary" href="@UrlApi(Model.ApiBaseUrl, $"api/ejecuciones/{ejecucion.Id}/excel")" target="_blank" rel="noopener">Excel</a>
+                                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Ejecuciones" asp-action="Pdf" asp-route-id="@ejecucion.Id">PDF</a>
+                                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Ejecuciones" asp-action="Excel" asp-route-id="@ejecucion.Id">Excel</a>
                                 }
                                 else
                                 {

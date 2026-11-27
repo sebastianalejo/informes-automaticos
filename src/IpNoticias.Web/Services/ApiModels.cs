@@ -75,7 +75,12 @@ public sealed record EjecucionResumenDto(
 
 public sealed record EjecucionDetalleDto(
     EjecucionResumenDto Ejecucion,
-    IReadOnlyList<DestinatarioEjecucionDto> Destinatarios);
+    IReadOnlyList<DestinatarioEjecucionDto> Destinatarios,
+    ArchivosEjecucionDto? Archivos = null);
+
+public sealed record ArchivosEjecucionDto(bool Pdf, bool Excel, bool Html);
+
+public sealed record ArchivoInformeDto(byte[] Contenido, string? NombreDescarga);
 
 public sealed record DestinatarioEjecucionDto(
     string Nombre,

@@ -6,6 +6,10 @@
     var puedeAprobar = ejecucion.Estado == "PendienteRevision";
     var puedeCancelar = ejecucion.Estado is "Programado" or "EnCola" or "GenerandoPdf" or "PendienteRevision" or "PendienteEnvio" or "Error";
     var puedeReintentar = ejecucion.Estado is "Error" or "Cancelado" || (ejecucion.Estado == "EnCola" && ejecucion.Intentos > 0);
+    var puedeRegenerar = ejecucion.Estado is "Error" or "Cancelado" or "PendienteRevision";
+    var tienePdf = Model.Archivos?.Pdf ?? ejecucion.TieneDocumentos;
+    var tieneExcel = Model.Archivos?.Excel ?? ejecucion.TieneDocumentos;
+    var tieneHtml = Model.Archivos?.Html ?? ejecucion.TieneDocumentos;
 }
 
 <div class="breadcrumb-line">
@@ -48,7 +52,7 @@
         }
     </dl>
 
-    @if (puedeAprobar || puedeCancelar || puedeReintentar)
+    @if (puedeAprobar || puedeCancelar || puedeReintentar || puedeRegenerar)
     {
         <div class="form-actions" aria-label="Acciones de la ejecución">
             @if (puedeCancelar)
@@ -69,7 +73,46 @@
                     <button class="btn btn-primary" type="submit">Reintentar ejecución</button>
                 </form>
             }
+            @if (puedeRegenerar)
+            {
+                <form asp-action="Regenerar" asp-route-id="@ejecucion.Id" method="post">
+                    <button class="btn btn-outline-secondary" type="submit">
+                        <span class="submit-label">Regenerar informe</span>
+                        <span class="loading-label d-none">Solicitando regeneración…</span>
+                    </button>
+                </form>
+            }
         </div>
+    }
+</section>
+
+<section class="form-panel mt-3" aria-labelledby="titulo-archivos">
+    <h2 class="mb-3" id="titulo-archivos">Archivos del informe</h2>
+    @if (tienePdf || tieneExcel || tieneHtml)
+    {
+        <div class="d-flex flex-wrap gap-2">
+            @if (tienePdf)
+            {
+                <a class="btn btn-outline-secondary" asp-action="Pdf" asp-route-id="@ejecucion.Id">Descargar PDF</a>
+            }
+            @if (tieneExcel)
+            {
+                <a class="btn btn-outline-secondary" asp-action="Excel" asp-route-id="@ejecucion.Id">Descargar Excel</a>
+            }
+            @if (tieneHtml)
+            {
+                <a class="btn btn-outline-secondary" asp-action="Html" asp-route-id="@ejecucion.Id" target="_blank" rel="noopener">Ver HTML</a>
+            }
+        </div>
+    }
+    else if (ejecucion.Estado is "Programado" or "EnCola" or "GenerandoPdf")
+    {
+        <p>Los archivos estarán disponibles cuando termine la generación.</p>
+        <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@ejecucion.Id">Actualizar estado</a>
+    }
+    else
+    {
+        <p class="mb-0">Aún no hay archivos disponibles para esta ejecución.</p>
     }
 </section>
 

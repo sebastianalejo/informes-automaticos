@@ -26,6 +26,8 @@ public interface IApiClient
     Task AprobarEjecucionAsync(Guid id, CancellationToken cancellationToken = default);
     Task CancelarEjecucionAsync(Guid id, CancellationToken cancellationToken = default);
     Task ReintentarEjecucionAsync(Guid id, CancellationToken cancellationToken = default);
+    Task RegenerarEjecucionAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ArchivoInformeDto> ObtenerArchivoAsync(Guid id, string formato, CancellationToken cancellationToken = default);
     Task<DashboardDto> ObtenerDashboardAsync(string categoria, int limite = 20, CancellationToken cancellationToken = default);
     Task<EstadoServiciosDto> ObtenerEstadoServiciosAsync(CancellationToken cancellationToken = default);
 }

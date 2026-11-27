@@ -52,6 +52,7 @@ public static class EjecucionesEndpoints
             IEjecucionRepository ejecuciones,
             IInformeRepository informes,
             IEmpresaRepository empresas,
+            IFileStorage archivos,
             CancellationToken ct) =>
         {
             var ejecucion = await ejecuciones.ObtenerPorIdAsync(id, ct);
@@ -73,7 +74,11 @@ public static class EjecucionesEndpoints
             var destinatarios = await ejecuciones.ObtenerDestinatariosAsync(id, ct);
             return Results.Ok(new EjecucionDetalleResponse(
                 Mapeador.ToResponse(ejecucion, informe, empresa),
-                destinatarios.Select(Mapeador.ToResponse).ToList()));
+                destinatarios.Select(Mapeador.ToResponse).ToList(),
+                new ArchivosEjecucionResponse(
+                    ExisteArchivo(archivos, ejecucion.PdfPath),
+                    ExisteArchivo(archivos, ejecucion.ExcelPath),
+                    ExisteArchivo(archivos, ejecucion.HtmlPath))));
         });
 
         group.MapPost("/{id:guid}/aprobar", async (
@@ -132,6 +137,9 @@ public static class EjecucionesEndpoints
 
         return app;
     }
+
+    private static bool ExisteArchivo(IFileStorage archivos, string? ruta) =>
+        !string.IsNullOrWhiteSpace(ruta) && archivos.Existe(ruta);
 
     private static async Task<IResult> DescargarAsync(
         Guid id,

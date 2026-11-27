@@ -129,6 +129,19 @@ public sealed class ApiClient : IApiClient
     public Task ReintentarEjecucionAsync(Guid id, CancellationToken cancellationToken = default) =>
         SolicitarAccionAsync(id, "reintentar", cancellationToken);
 
+    public Task RegenerarEjecucionAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SolicitarAccionAsync(id, "regenerar", cancellationToken);
+
+    public async Task<ArchivoInformeDto> ObtenerArchivoAsync(Guid id, string formato, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.GetAsync($"api/ejecuciones/{id}/{formato}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+
+        var disposition = response.Content.Headers.ContentDisposition;
+        var nombre = disposition?.FileNameStar ?? disposition?.FileName?.Trim('"');
+        return new ArchivoInformeDto(await response.Content.ReadAsByteArrayAsync(cancellationToken), nombre);
+    }
+
     public Task<DashboardDto> ObtenerDashboardAsync(
         string categoria,
         int limite = 20,
