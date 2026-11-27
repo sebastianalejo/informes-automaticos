@@ -57,6 +57,33 @@ public sealed class ApiClient : IApiClient
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public Task<IReadOnlyList<InformeDto>> ObtenerInformesAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<InformeDto>>("api/informes", cancellationToken);
+
+    public async Task<InformeDto?> ObtenerInformeAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await GetAsync<InformeDto>($"api/informes/{id}", cancellationToken);
+        }
+        catch (ApiException exception) when (exception.StatusCode == (int)HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    public Task<InformeCreadoDto> CrearInformeAsync(GuardarInformeDto request, CancellationToken cancellationToken = default) =>
+        PostAsync<InformeCreadoDto>("api/informes", request, cancellationToken);
+
+    public async Task ActualizarInformeAsync(Guid id, GuardarInformeDto request, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PutAsJsonAsync($"api/informes/{id}", request, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<PlantillaDto>> ObtenerPlantillasAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<PlantillaDto>>("api/plantillas", cancellationToken);
+
     public Task<DashboardDto> ObtenerDashboardAsync(
         string categoria,
         int limite = 20,

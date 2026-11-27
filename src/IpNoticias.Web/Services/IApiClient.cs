@@ -13,6 +13,11 @@ public interface IApiClient
     Task<IReadOnlyList<DestinatarioDto>> ObtenerDestinatariosAsync(Guid grupoId, CancellationToken cancellationToken = default);
     Task<DestinatarioDto> CrearDestinatarioAsync(Guid grupoId, CrearDestinatarioDto request, CancellationToken cancellationToken = default);
     Task EliminarDestinatarioAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<InformeDto>> ObtenerInformesAsync(CancellationToken cancellationToken = default);
+    Task<InformeDto?> ObtenerInformeAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<InformeCreadoDto> CrearInformeAsync(GuardarInformeDto request, CancellationToken cancellationToken = default);
+    Task ActualizarInformeAsync(Guid id, GuardarInformeDto request, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PlantillaDto>> ObtenerPlantillasAsync(CancellationToken cancellationToken = default);
     Task<DashboardDto> ObtenerDashboardAsync(string categoria, int limite = 20, CancellationToken cancellationToken = default);
     Task<EstadoServiciosDto> ObtenerEstadoServiciosAsync(CancellationToken cancellationToken = default);
 }

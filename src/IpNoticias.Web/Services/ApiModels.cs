@@ -10,6 +10,32 @@ public sealed record CrearEmpresaDto(string? Nombre);
 public sealed record CrearGrupoDto(string? Nombre);
 public sealed record CrearDestinatarioDto(string? Nombre, string? Email);
 
+public sealed record InformeDto(
+    Guid Id,
+    string Nombre,
+    Guid EmpresaId,
+    string Empresa,
+    Guid PlantillaId,
+    string Plantilla,
+    Guid GrupoId,
+    string Grupo,
+    string Periodicidad,
+    bool RequiereRevision,
+    bool Activo);
+
+public sealed record GuardarInformeDto(
+    Guid EmpresaId,
+    string Nombre,
+    Guid PlantillaId,
+    Guid GrupoId,
+    string Periodicidad,
+    bool RequiereRevision,
+    bool Activo);
+
+public sealed record InformeCreadoDto(Guid Id);
+
+public sealed record PlantillaDto(Guid Id, string Nombre, int Version);
+
 public sealed record TotalesEjecucionesDto(
     int Total,
     int Pendientes,

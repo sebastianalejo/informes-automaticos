@@ -1,0 +1,27 @@
+@model InformeFormViewModel
+@{
+    ViewData["Title"] = "Editar informe";
+    var id = ViewContext.RouteData.Values["id"];
+}
+
+<div class="breadcrumb-line">
+    <a asp-action="Index">Informes</a>
+    <span>/</span>
+    <a asp-action="Details" asp-route-id="@id">Detalle</a>
+</div>
+<div class="page-heading compact-heading"><h1>Editar informe</h1></div>
+
+<div class="form-panel">
+    <form asp-action="Edit" asp-route-id="@id" method="post" data-informe-form data-grupos-url="@Url.Action("Grupos")">
+        <partial name="_CamposInforme" model="Model" />
+        <div class="form-actions">
+            <a class="btn btn-light" asp-action="Details" asp-route-id="@id">Cancelar</a>
+            <button type="submit" class="btn btn-primary" disabled="@(Model.Grupos.Count == 0 || Model.Plantillas.Count == 0)">Guardar cambios</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/informes.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,22 @@
+@model InformeFormViewModel
+@{
+    ViewData["Title"] = "Nuevo informe";
+}
+
+<div class="breadcrumb-line"><a asp-action="Index">Informes</a></div>
+<div class="page-heading compact-heading"><h1>Nuevo informe</h1></div>
+
+<div class="form-panel">
+    <form asp-action="Create" method="post" data-informe-form data-grupos-url="@Url.Action("Grupos")">
+        <partial name="_CamposInforme" model="Model" />
+        <div class="form-actions">
+            <a class="btn btn-light" asp-action="Index">Cancelar</a>
+            <button type="submit" class="btn btn-primary" disabled="@(Model.Grupos.Count == 0 || Model.Plantillas.Count == 0)">Crear informe</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/informes.js" asp-append-version="true"></script>
+}

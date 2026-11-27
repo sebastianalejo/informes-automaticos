@@ -1,0 +1,31 @@
+@model IpNoticias.Web.Services.InformeDto
+@{
+    ViewData["Title"] = "Detalle del informe";
+}
+
+<div class="breadcrumb-line"><a asp-action="Index">Informes</a></div>
+<div class="page-heading">
+    <h1>@Model.Nombre</h1>
+    <a class="btn btn-primary" asp-action="Edit" asp-route-id="@Model.Id">Editar informe</a>
+</div>
+
+<div class="form-panel">
+    <dl class="row mb-0">
+        <dt class="col-sm-4">Empresa</dt>
+        <dd class="col-sm-8">@Model.Empresa</dd>
+        <dt class="col-sm-4">Grupo de contacto</dt>
+        <dd class="col-sm-8">@Model.Grupo</dd>
+        <dt class="col-sm-4">Plantilla</dt>
+        <dd class="col-sm-8">@Model.Plantilla</dd>
+        <dt class="col-sm-4">Periodicidad</dt>
+        <dd class="col-sm-8">@Model.Periodicidad</dd>
+        <dt class="col-sm-4">Revisión antes del envío</dt>
+        <dd class="col-sm-8">@(Model.RequiereRevision ? "Sí" : "No")</dd>
+        <dt class="col-sm-4">Estado</dt>
+        <dd class="col-sm-8">
+            <span class="status-pill @(Model.Activo ? "status-active" : "status-inactive")">
+                @(Model.Activo ? "Activo" : "Inactivo")
+            </span>
+        </dd>
+    </dl>
+</div>
