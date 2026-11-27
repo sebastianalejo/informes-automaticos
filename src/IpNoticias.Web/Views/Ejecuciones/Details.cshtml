@@ -1,0 +1,108 @@
+@using System.Globalization
+@model IpNoticias.Web.Services.EjecucionDetalleDto
+@{
+    ViewData["Title"] = "Detalle de ejecución";
+    var ejecucion = Model.Ejecucion;
+    var puedeAprobar = ejecucion.Estado == "PendienteRevision";
+    var puedeCancelar = ejecucion.Estado is "Programado" or "EnCola" or "GenerandoPdf" or "PendienteRevision" or "PendienteEnvio" or "Error";
+    var puedeReintentar = ejecucion.Estado is "Error" or "Cancelado" || (ejecucion.Estado == "EnCola" && ejecucion.Intentos > 0);
+}
+
+<div class="breadcrumb-line">
+    <a asp-action="Index" asp-route-informeId="@ejecucion.InformeId">Historial del informe</a>
+</div>
+<div class="page-heading">
+    <div>
+        <h1>@ejecucion.Informe</h1>
+        <p class="page-description text-break">Ejecución @ejecucion.Id</p>
+    </div>
+    <a class="btn btn-outline-secondary" asp-controller="Informes" asp-action="Details" asp-route-id="@ejecucion.InformeId">Ver informe</a>
+</div>
+
+<section class="form-panel" aria-labelledby="titulo-estado">
+    <h2 class="mb-3" id="titulo-estado">Estado de la ejecución</h2>
+    <dl class="row mb-0">
+        <dt class="col-sm-5">Estado</dt>
+        <dd class="col-sm-7"><span class="@EstadoEjecucionVista.Clase(ejecucion.Estado)">@EstadoEjecucionVista.Etiqueta(ejecucion.Estado)</span></dd>
+        <dt class="col-sm-5">Empresa</dt>
+        <dd class="col-sm-7">@ejecucion.Empresa</dd>
+        <dt class="col-sm-5">Origen</dt>
+        <dd class="col-sm-7">@ejecucion.Origen</dd>
+        <dt class="col-sm-5">Inicio del período (UTC)</dt>
+        <dd class="col-sm-7">@ejecucion.PeriodoDesde.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)</dd>
+        <dt class="col-sm-5">Fin del período (UTC, exclusivo)</dt>
+        <dd class="col-sm-7">@ejecucion.PeriodoHasta.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)</dd>
+        <dt class="col-sm-5">Creada (UTC)</dt>
+        <dd class="col-sm-7">@ejecucion.CreadoEn.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)</dd>
+        <dt class="col-sm-5">Intentos fallidos</dt>
+        <dd class="col-sm-7">@ejecucion.Intentos / @ejecucion.MaxIntentos</dd>
+        @if (ejecucion.EnviadoEn is { } enviado)
+        {
+            <dt class="col-sm-5">Enviada (UTC)</dt>
+            <dd class="col-sm-7">@enviado.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)</dd>
+        }
+        @if (!string.IsNullOrWhiteSpace(ejecucion.UltimoError))
+        {
+            <dt class="col-sm-5">Último error</dt>
+            <dd class="col-sm-7 text-break">@ejecucion.UltimoError</dd>
+        }
+    </dl>
+
+    @if (puedeAprobar || puedeCancelar || puedeReintentar)
+    {
+        <div class="form-actions" aria-label="Acciones de la ejecución">
+            @if (puedeCancelar)
+            {
+                <form asp-action="Cancelar" asp-route-id="@ejecucion.Id" method="post">
+                    <button class="btn btn-outline-danger" type="submit">Cancelar ejecución</button>
+                </form>
+            }
+            @if (puedeAprobar)
+            {
+                <form asp-action="Aprobar" asp-route-id="@ejecucion.Id" method="post">
+                    <button class="btn btn-primary" type="submit">Aprobar envío</button>
+                </form>
+            }
+            @if (puedeReintentar)
+            {
+                <form asp-action="Reintentar" asp-route-id="@ejecucion.Id" method="post">
+                    <button class="btn btn-primary" type="submit">Reintentar ejecución</button>
+                </form>
+            }
+        </div>
+    }
+</section>
+
+@if (Model.Destinatarios.Count > 0)
+{
+    <section class="content-panel mt-3" aria-labelledby="titulo-destinatarios">
+        <div class="panel-header"><h2 id="titulo-destinatarios">Destinatarios</h2></div>
+        <div class="table-responsive">
+            <table class="table data-table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Nombre</th>
+                        <th scope="col">Correo</th>
+                        <th scope="col">Envío</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var destinatario in Model.Destinatarios)
+                    {
+                        <tr>
+                            <td>@destinatario.Nombre</td>
+                            <td>@destinatario.Email</td>
+                            <td>
+                                @(destinatario.Enviado ? "Enviado" : "Sin enviar")
+                                @if (destinatario.Error is { } error)
+                                {
+                                    <span class="muted-text text-break">@error</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

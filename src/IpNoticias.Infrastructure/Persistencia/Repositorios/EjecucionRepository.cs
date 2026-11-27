@@ -107,7 +107,8 @@ public sealed class EjecucionRepository : IEjecucionRepository
         Guid? informeId,
         Guid? empresaId,
         int limite,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        long desplazamiento = 0)
     {
         var sql = new StringBuilder(SelectResumenes);
 
@@ -131,8 +132,9 @@ public sealed class EjecucionRepository : IEjecucionRepository
             parametros.Add("EmpresaId", empresaId.Value.ToString("D"));
         }
 
-        sql.Append(" ORDER BY ej.CreadoEn DESC LIMIT @Limite;");
+        sql.Append(" ORDER BY ej.CreadoEn DESC, ej.Id DESC LIMIT @Limite OFFSET @Desplazamiento;");
         parametros.Add("Limite", Math.Clamp(limite, 1, 500));
+        parametros.Add("Desplazamiento", Math.Max(0, desplazamiento));
 
         await using var connection = await _factory.AbrirAsync(cancellationToken);
         var rows = await connection.QueryAsync<EjecucionResumenRow>(sql.ToString(), parametros);
@@ -146,7 +148,7 @@ public sealed class EjecucionRepository : IEjecucionRepository
         var row = await connection.QuerySingleAsync<TotalesRow>(
             """
             SELECT COUNT(*) AS Total,
-                   COALESCE(SUM(CASE WHEN Estado IN (0, 1, 2, 3, 4) THEN 1 ELSE 0 END), 0) AS Pendientes,
+                   COALESCE(SUM(CASE WHEN Estado IN (0, 1, 2, 3, 4, 8) THEN 1 ELSE 0 END), 0) AS Pendientes,
                    COALESCE(SUM(CASE WHEN Estado = 5 THEN 1 ELSE 0 END), 0) AS Enviados,
                    COALESCE(SUM(CASE WHEN Estado = 6 THEN 1 ELSE 0 END), 0) AS Fallidos,
                    COALESCE(SUM(CASE WHEN Estado = 7 THEN 1 ELSE 0 END), 0) AS Cancelados
@@ -168,7 +170,7 @@ public sealed class EjecucionRepository : IEjecucionRepository
     {
         var filtro = categoria switch
         {
-            CategoriaEjecucion.Pendientes => " AND ej.Estado IN (0, 1, 2, 3, 4)",
+            CategoriaEjecucion.Pendientes => " AND ej.Estado IN (0, 1, 2, 3, 4, 8)",
             CategoriaEjecucion.Enviados => " AND ej.Estado = 5",
             CategoriaEjecucion.Fallidos => " AND ej.Estado = 6",
             CategoriaEjecucion.Cancelados => " AND ej.Estado = 7",
@@ -202,10 +204,21 @@ public sealed class EjecucionRepository : IEjecucionRepository
             Parametros(ejecucion));
     }
 
-    public async Task ActualizarAsync(Ejecucion ejecucion, CancellationToken cancellationToken = default)
+    public async Task<bool> ActualizarSiVigenteAsync(
+        Ejecucion ejecucion,
+        EstadoEjecucion estadoAnterior,
+        DateTime actualizadoEnAnterior,
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<EjecucionDestinatario>? destinatariosEnviados = null)
     {
         await using var connection = await _factory.AbrirAsync(cancellationToken);
-        await connection.ExecuteAsync(
+        await using var transaction = destinatariosEnviados is null
+            ? null
+            : await connection.BeginTransactionAsync(cancellationToken);
+        var parametros = new DynamicParameters(Parametros(ejecucion));
+        parametros.Add("EstadoAnterior", (int)estadoAnterior);
+        parametros.Add("ActualizadoEnAnterior", Db.Iso(actualizadoEnAnterior));
+        var filas = await connection.ExecuteAsync(new CommandDefinition(
             """
             UPDATE CO_RE_EJECUCION
                SET PeriodoDesde = @PeriodoDesde,
@@ -222,9 +235,33 @@ public sealed class EjecucionRepository : IEjecucionRepository
                    EnviadoEn = @EnviadoEn,
                    AprobadoEn = @AprobadoEn,
                    ProximoIntentoEn = @ProximoIntentoEn
-             WHERE Id = @Id;
+             WHERE Id = @Id AND Estado = @EstadoAnterior AND ActualizadoEn = @ActualizadoEnAnterior;
             """,
-            Parametros(ejecucion));
+            parametros,
+            transaction,
+            cancellationToken: cancellationToken));
+        if (filas == 0)
+        {
+            return false;
+        }
+
+        if (transaction is not null)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                UPDATE CO_RE_EJECUCION_DESTINATARIO
+                   SET Enviado = @Enviado,
+                       Error = @Error,
+                       EnviadoEn = @EnviadoEn
+                 WHERE Id = @Id;
+                """,
+                destinatariosEnviados!.Select(Parametros),
+                transaction,
+                cancellationToken: cancellationToken));
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return true;
     }
 
     public async Task<IReadOnlyList<EjecucionDestinatario>> ObtenerDestinatariosAsync(
@@ -282,46 +319,27 @@ public sealed class EjecucionRepository : IEjecucionRepository
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public async Task ActualizarDestinatariosAsync(
-        IReadOnlyList<EjecucionDestinatario> destinatarios,
-        CancellationToken cancellationToken = default)
-    {
-        await using var connection = await _factory.AbrirAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-
-        foreach (var destinatario in destinatarios)
-        {
-            await connection.ExecuteAsync(
-                """
-                UPDATE CO_RE_EJECUCION_DESTINATARIO
-                   SET Enviado = @Enviado,
-                       Error = @Error,
-                       EnviadoEn = @EnviadoEn
-                 WHERE Id = @Id;
-                """,
-                Parametros(destinatario),
-                transaction);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-    }
-
     public async Task<int> RecuperarInterrumpidasAsync(DateTime ahoraUtc, CancellationToken cancellationToken = default)
     {
         await using var connection = await _factory.AbrirAsync(cancellationToken);
         return await connection.ExecuteAsync(
             """
             UPDATE CO_RE_EJECUCION
-               SET Estado = @EnCola,
-                   ProximoIntentoEn = @Ahora,
+               SET Estado = CASE WHEN Estado = @Enviando THEN @Error ELSE @EnCola END,
+                   ProximoIntentoEn = CASE WHEN Estado = @Enviando THEN NULL ELSE @Ahora END,
                    ActualizadoEn = @Ahora,
-                   UltimoError = 'Procesamiento interrumpido por un reinicio del worker. Se reencola automáticamente.'
-             WHERE Estado = @GenerandoPdf;
+                   UltimoError = CASE WHEN Estado = @Enviando
+                                      THEN 'El envío se interrumpió. Comprueba la entrega antes de reintentar.'
+                                      ELSE 'Procesamiento interrumpido por un reinicio del worker. Se reencola automáticamente.'
+                                 END
+             WHERE Estado IN (@GenerandoPdf, @Enviando);
             """,
             new
             {
                 EnCola = (int)EstadoEjecucion.EnCola,
                 GenerandoPdf = (int)EstadoEjecucion.GenerandoPdf,
+                Enviando = (int)EstadoEjecucion.Enviando,
+                Error = (int)EstadoEjecucion.Error,
                 Ahora = Db.Iso(ahoraUtc)
             });
     }

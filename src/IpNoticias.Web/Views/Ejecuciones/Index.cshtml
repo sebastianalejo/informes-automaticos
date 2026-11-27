@@ -1,0 +1,97 @@
+@using System.Globalization
+@model HistorialEjecucionesViewModel
+@{
+    ViewData["Title"] = "Historial de ejecuciones";
+}
+
+<div class="page-heading">
+    <h1>Historial de ejecuciones</h1>
+</div>
+
+@if (ViewData["LoadError"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else
+{
+    <form class="form-panel no-loading mb-3" asp-action="Index" method="get">
+        <div class="row gx-3 gy-2 align-items-end">
+            <div class="col-md">
+                <label asp-for="InformeId" class="form-label">Informe</label>
+                <select asp-for="InformeId" asp-items="Model.Informes" class="form-select">
+                    <option value="">Todos los informes</option>
+                </select>
+            </div>
+            <div class="col-md">
+                <label asp-for="Estado" class="form-label">Estado</label>
+                <select asp-for="Estado" class="form-select">
+                    <option value="">Todos los estados</option>
+                    @foreach (var (valor, etiqueta) in EstadoEjecucionVista.Etiquetas)
+                    {
+                        <option value="@valor">@etiqueta</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-auto">
+                <button class="btn btn-primary" type="submit">Filtrar</button>
+            </div>
+        </div>
+    </form>
+
+    @if (Model.Ejecuciones.Count == 0)
+    {
+        <div class="empty-state">
+            <h2>No hay ejecuciones en esta página</h2>
+        </div>
+    }
+    else
+    {
+        <div class="content-panel">
+            <div class="table-responsive">
+                <table class="table data-table align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Informe</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Origen</th>
+                            <th scope="col">Intentos</th>
+                            <th scope="col">Creado (UTC)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ejecucion in Model.Ejecuciones)
+                        {
+                            <tr>
+                                <td>
+                                    <a class="record-link" asp-action="Details" asp-route-id="@ejecucion.Id">@ejecucion.Informe</a>
+                                    <span class="muted-text">@ejecucion.Empresa</span>
+                                </td>
+                                <td><span class="@EstadoEjecucionVista.Clase(ejecucion.Estado)">@EstadoEjecucionVista.Etiqueta(ejecucion.Estado)</span></td>
+                                <td>@ejecucion.Origen</td>
+                                <td>@ejecucion.Intentos / @ejecucion.MaxIntentos</td>
+                                <td><time datetime="@ejecucion.CreadoEn.ToString("O", CultureInfo.InvariantCulture)">@ejecucion.CreadoEn.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)</time></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    @if (Model.Pagina > 1 || Model.HaySiguiente)
+    {
+        <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Páginas del historial">
+            <span class="me-2">Página @Model.Pagina</span>
+            @if (Model.Pagina > 1)
+            {
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-informeId="@Model.InformeId"
+                   asp-route-estado="@Model.Estado" asp-route-pagina="@(Model.Pagina - 1)" rel="prev">Anterior</a>
+            }
+            @if (Model.HaySiguiente)
+            {
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-informeId="@Model.InformeId"
+                   asp-route-estado="@Model.Estado" asp-route-pagina="@(Model.Pagina + 1)" rel="next">Siguiente</a>
+            }
+        </nav>
+    }
+}

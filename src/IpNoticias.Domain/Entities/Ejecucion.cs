@@ -5,7 +5,7 @@ namespace IpNoticias.Domain.Entities;
 
 /// <summary>
 /// Ejecución de un informe. Contiene la máquina de estados del BPMN:
-/// PROGRAMADO → EN_COLA → GENERANDO_PDF → (PENDIENTE_REVISION) → PENDIENTE_ENVIO → ENVIADO,
+/// PROGRAMADO → EN_COLA → GENERANDO_PDF → (PENDIENTE_REVISION) → PENDIENTE_ENVIO → ENVIANDO → ENVIADO,
 /// con reintentos y cancelación.
 /// </summary>
 public class Ejecucion
@@ -115,7 +115,7 @@ public class Ejecucion
     /// <summary>El correo se envió a todos los destinatarios.</summary>
     public void MarcarEnviado(DateTime ahora)
     {
-        if (Estado != EstadoEjecucion.PendienteEnvio)
+        if (Estado is not (EstadoEjecucion.PendienteEnvio or EstadoEjecucion.Enviando))
         {
             throw new TransicionEstadoInvalidaException(Estado, "MarcarEnviado");
         }
@@ -127,13 +127,26 @@ public class Ejecucion
         ActualizadoEn = ahora;
     }
 
+    /// <summary>Reserva el envío antes de entregar el correo al servidor SMTP.</summary>
+    public void IniciarEnvio(DateTime ahora)
+    {
+        if (Estado != EstadoEjecucion.PendienteEnvio)
+        {
+            throw new TransicionEstadoInvalidaException(Estado, "IniciarEnvio");
+        }
+
+        Estado = EstadoEjecucion.Enviando;
+        ProximoIntentoEn = null;
+        ActualizadoEn = ahora;
+    }
+
     /// <summary>
     /// Registra un fallo. Si quedan intentos vuelve a EN_COLA con espera exponencial;
     /// si se agotaron los intentos pasa a ERROR.
     /// </summary>
     public void RegistrarFallo(string error, DateTime ahora)
     {
-        if (Estado is not (EstadoEjecucion.GenerandoPdf or EstadoEjecucion.PendienteEnvio))
+        if (Estado is not (EstadoEjecucion.GenerandoPdf or EstadoEjecucion.PendienteEnvio or EstadoEjecucion.Enviando))
         {
             throw new TransicionEstadoInvalidaException(Estado, "RegistrarFallo");
         }
@@ -191,7 +204,7 @@ public class Ejecucion
 
     public void Cancelar(DateTime ahora)
     {
-        if (Estado == EstadoEjecucion.Enviado)
+        if (Estado is EstadoEjecucion.Enviando or EstadoEjecucion.Enviado)
         {
             throw new TransicionEstadoInvalidaException(Estado, "Cancelar");
         }

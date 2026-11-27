@@ -133,7 +133,7 @@ public sealed class InformesWorker : BackgroundService
         if (recuperadas > 0)
         {
             _logger.LogWarning(
-                "Se reencolaron {Cantidad} ejecución(es) que quedaron en GENERANDO_PDF por un reinicio.",
+                "Se recuperaron {Cantidad} ejecución(es) interrumpidas por un reinicio.",
                 recuperadas);
         }
     }

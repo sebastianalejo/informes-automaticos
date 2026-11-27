@@ -17,6 +17,7 @@ public static class EjecucionesEndpoints
             Guid? informeId,
             Guid? empresaId,
             int? limite,
+            long? desplazamiento,
             IEjecucionRepository repositorio,
             CancellationToken ct) =>
         {
@@ -28,7 +29,7 @@ public static class EjecucionesEndpoints
                 {
                     return Results.ValidationProblem(new Dictionary<string, string[]>
                     {
-                        ["estado"] = ["Estado inválido. Use Programado, EnCola, GenerandoPdf, PendienteRevision, PendienteEnvio, Enviado, Error o Cancelado."]
+                    ["estado"] = ["Estado inválido. Use Programado, EnCola, GenerandoPdf, PendienteRevision, PendienteEnvio, Enviando, Enviado, Error o Cancelado."]
                     });
                 }
 
@@ -40,7 +41,8 @@ public static class EjecucionesEndpoints
                 informeId,
                 empresaId,
                 limite ?? 50,
-                ct);
+                ct,
+                desplazamiento ?? 0);
 
             return Results.Ok(ejecuciones.Select(Mapeador.ToResponse).ToList());
         });

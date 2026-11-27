@@ -66,38 +66,33 @@ public sealed class ServicioEjecuciones
         return ejecucion.Id;
     }
 
-    public async Task AprobarAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var ejecucion = await ObtenerAsync(id, cancellationToken);
-        ejecucion.Aprobar(_clock.UtcNow);
-        await _ejecuciones.ActualizarAsync(ejecucion, cancellationToken);
-    }
+    public Task AprobarAsync(Guid id, CancellationToken cancellationToken = default) =>
+        CambiarAsync(id, (ejecucion, ahora) => ejecucion.Aprobar(ahora), cancellationToken);
 
-    public async Task ReintentarAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var ejecucion = await ObtenerAsync(id, cancellationToken);
-        ejecucion.Reintentar(_clock.UtcNow);
-        await _ejecuciones.ActualizarAsync(ejecucion, cancellationToken);
-    }
+    public Task ReintentarAsync(Guid id, CancellationToken cancellationToken = default) =>
+        CambiarAsync(id, (ejecucion, ahora) => ejecucion.Reintentar(ahora), cancellationToken);
 
-    public async Task RegenerarAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var ejecucion = await ObtenerAsync(id, cancellationToken);
-        ejecucion.Regenerar(_clock.UtcNow);
-        await _ejecuciones.ActualizarAsync(ejecucion, cancellationToken);
-    }
+    public Task RegenerarAsync(Guid id, CancellationToken cancellationToken = default) =>
+        CambiarAsync(id, (ejecucion, ahora) => ejecucion.Regenerar(ahora), cancellationToken);
 
-    public async Task CancelarAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var ejecucion = await ObtenerAsync(id, cancellationToken);
-        ejecucion.Cancelar(_clock.UtcNow);
-        await _ejecuciones.ActualizarAsync(ejecucion, cancellationToken);
-    }
+    public Task CancelarAsync(Guid id, CancellationToken cancellationToken = default) =>
+        CambiarAsync(id, (ejecucion, ahora) => ejecucion.Cancelar(ahora), cancellationToken);
 
-    private async Task<Ejecucion> ObtenerAsync(Guid id, CancellationToken cancellationToken)
+    private async Task CambiarAsync(
+        Guid id,
+        Action<Ejecucion, DateTime> cambiarEstado,
+        CancellationToken cancellationToken)
     {
-        return await _ejecuciones.ObtenerPorIdAsync(id, cancellationToken)
+        var ejecucion = await _ejecuciones.ObtenerPorIdAsync(id, cancellationToken)
             ?? throw new EntidadNoEncontradaException("ejecución", id);
+        var estadoAnterior = ejecucion.Estado;
+        var actualizadoEnAnterior = ejecucion.ActualizadoEn;
+        cambiarEstado(ejecucion, _clock.UtcNow);
+
+        if (!await _ejecuciones.ActualizarSiVigenteAsync(ejecucion, estadoAnterior, actualizadoEnAnterior, cancellationToken))
+        {
+            throw new InvalidOperationException("La ejecución cambió durante la operación. Revisa su estado actual.");
+        }
     }
 
     private static DateTime? NormalizarUtc(DateTime? fecha)

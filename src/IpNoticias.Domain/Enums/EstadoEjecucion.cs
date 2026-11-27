@@ -13,5 +13,6 @@ public enum EstadoEjecucion
     PendienteEnvio = 4,
     Enviado = 5,
     Error = 6,
-    Cancelado = 7
+    Cancelado = 7,
+    Enviando = 8
 }

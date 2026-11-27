@@ -1,7 +1,9 @@
 
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace IpNoticias.Web.Services;
 
@@ -93,6 +95,40 @@ public sealed class ApiClient : IApiClient
     public Task<IReadOnlyList<PlantillaDto>> ObtenerPlantillasAsync(CancellationToken cancellationToken = default) =>
         GetAsync<IReadOnlyList<PlantillaDto>>("api/plantillas", cancellationToken);
 
+    public Task<IReadOnlyList<EjecucionResumenDto>> ObtenerEjecucionesAsync(
+        Guid? informeId, string? estado, int limite, long desplazamiento, CancellationToken cancellationToken = default)
+    {
+        var uri = QueryHelpers.AddQueryString("api/ejecuciones", new Dictionary<string, string?>
+        {
+            ["informeId"] = informeId?.ToString(),
+            ["estado"] = estado,
+            ["limite"] = limite.ToString(CultureInfo.InvariantCulture),
+            ["desplazamiento"] = desplazamiento.ToString(CultureInfo.InvariantCulture)
+        });
+        return GetAsync<IReadOnlyList<EjecucionResumenDto>>(uri, cancellationToken);
+    }
+
+    public async Task<EjecucionDetalleDto?> ObtenerEjecucionAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await GetAsync<EjecucionDetalleDto>($"api/ejecuciones/{id}", cancellationToken);
+        }
+        catch (ApiException exception) when (exception.StatusCode == (int)HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    public Task AprobarEjecucionAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SolicitarAccionAsync(id, "aprobar", cancellationToken);
+
+    public Task CancelarEjecucionAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SolicitarAccionAsync(id, "cancelar", cancellationToken);
+
+    public Task ReintentarEjecucionAsync(Guid id, CancellationToken cancellationToken = default) =>
+        SolicitarAccionAsync(id, "reintentar", cancellationToken);
+
     public Task<DashboardDto> ObtenerDashboardAsync(
         string categoria,
         int limite = 20,
@@ -103,6 +139,12 @@ public sealed class ApiClient : IApiClient
 
     public Task<EstadoServiciosDto> ObtenerEstadoServiciosAsync(CancellationToken cancellationToken = default) =>
         GetAsync<EstadoServiciosDto>("api/monitoreo/servicios", cancellationToken);
+
+    private async Task SolicitarAccionAsync(Guid id, string accion, CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.PostAsync($"api/ejecuciones/{id}/{accion}", null, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
 
     private async Task<T> GetAsync<T>(string uri, CancellationToken cancellationToken)
     {

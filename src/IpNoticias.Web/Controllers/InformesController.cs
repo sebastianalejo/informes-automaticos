@@ -124,7 +124,8 @@ public sealed class InformesController(
         try
         {
             var ejecucion = await apiClient.EjecutarInformeAsync(id, cancellationToken);
-            TempData["SuccessMessage"] = $"Solicitud de ejecución recibida. Identificador {ejecucion.Id}.";
+            TempData["SuccessMessage"] = "Solicitud de ejecución recibida.";
+            return RedirectToAction(nameof(EjecucionesController.Details), "Ejecuciones", new { id = ejecucion.Id });
         }
         catch (ApiException exception) when (exception.StatusCode == (int)HttpStatusCode.NotFound)
         {
@@ -135,7 +136,7 @@ public sealed class InformesController(
             logger.LogWarning(exception, "No se pudo confirmar la ejecución del informe {InformeId}.", id);
             TempData["ErrorMessage"] = exception is ApiException { StatusCode: < 500 } error
                 ? error.Message
-                : "No se pudo confirmar la ejecución. Revisa las ejecuciones recientes en el Resumen.";
+                : "No se pudo confirmar la ejecución. Revisa el historial de ejecuciones del informe.";
         }
 
         return RedirectToAction(nameof(Details), new { id });

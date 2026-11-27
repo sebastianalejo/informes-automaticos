@@ -34,7 +34,8 @@ public static class DemoEndpoints
                     e.Estado is Domain.Enums.EstadoEjecucion.EnCola
                         or Domain.Enums.EstadoEjecucion.GenerandoPdf
                         or Domain.Enums.EstadoEjecucion.PendienteRevision
-                        or Domain.Enums.EstadoEjecucion.PendienteEnvio)
+                        or Domain.Enums.EstadoEjecucion.PendienteEnvio
+                        or Domain.Enums.EstadoEjecucion.Enviando)
             });
         });
 

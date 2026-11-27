@@ -73,6 +73,16 @@ public sealed record EjecucionResumenDto(
     DateTime? EnviadoEn,
     bool TieneDocumentos);
 
+public sealed record EjecucionDetalleDto(
+    EjecucionResumenDto Ejecucion,
+    IReadOnlyList<DestinatarioEjecucionDto> Destinatarios);
+
+public sealed record DestinatarioEjecucionDto(
+    string Nombre,
+    string Email,
+    bool Enviado,
+    string? Error);
+
 public sealed record EstadoServicioDto(
     string Nombre,
     string Estado,

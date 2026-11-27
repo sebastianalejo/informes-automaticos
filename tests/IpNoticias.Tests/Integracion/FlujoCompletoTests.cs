@@ -6,6 +6,7 @@ using IpNoticias.Application.Models;
 using IpNoticias.Application.Servicios;
 using IpNoticias.Domain.Entities;
 using IpNoticias.Domain.Enums;
+using IpNoticias.Domain.Exceptions;
 using IpNoticias.Infrastructure;
 using IpNoticias.Infrastructure.Persistencia;
 using Microsoft.Data.Sqlite;
@@ -104,7 +105,15 @@ public sealed class FlujoCompletoTests
             mensualPendiente.EnviadoEn.Should().BeNull();
 
             await ejecuciones.AprobarAsync(ejecucionMensualId);
+            email.AntesDeEnviar = async () =>
+            {
+                var enEnvio = await repositorioEjecuciones.ObtenerPorIdAsync(ejecucionMensualId);
+                enEnvio!.Estado.Should().Be(EstadoEjecucion.Enviando);
+                Func<Task> cancelar = () => ejecuciones.CancelarAsync(ejecucionMensualId);
+                await cancelar.Should().ThrowAsync<TransicionEstadoInvalidaException>();
+            };
             var envioMensual = await procesador.ProcesarAsync(ejecucionMensualId);
+            email.AntesDeEnviar = null;
 
             envioMensual.Resultado.Should().Be(ResultadoProcesamiento.Enviado);
             email.Correos.Should().HaveCount(2);
@@ -160,6 +169,22 @@ public sealed class FlujoCompletoTests
             conFallo.Totales.Enviados.Should().Be(2);
             conFallo.Totales.Fallidos.Should().Be(1);
             conFallo.Listado.Should().ContainSingle(e => e.Id == fallida.Id);
+
+            await ejecuciones.ReintentarAsync(fallida.Id);
+            var enGeneracion = (await repositorioEjecuciones.ObtenerPorIdAsync(fallida.Id))!;
+            var actualizadoEnCola = enGeneracion.ActualizadoEn;
+            enGeneracion.IniciarGeneracion(reloj.UtcNow);
+            var iniciada = await repositorioEjecuciones.ActualizarSiVigenteAsync(
+                enGeneracion, EstadoEjecucion.EnCola, actualizadoEnCola);
+            iniciada.Should().BeTrue();
+
+            await ejecuciones.CancelarAsync(fallida.Id);
+            var actualizadoEnGeneracion = enGeneracion.ActualizadoEn;
+            enGeneracion.MarcarPendienteEnvio(reloj.UtcNow);
+            var actualizada = await repositorioEjecuciones.ActualizarSiVigenteAsync(
+                enGeneracion, EstadoEjecucion.GenerandoPdf, actualizadoEnGeneracion);
+            actualizada.Should().BeFalse();
+            (await repositorioEjecuciones.ObtenerPorIdAsync(fallida.Id))!.Estado.Should().Be(EstadoEjecucion.Cancelado);
         }
         finally
         {
@@ -201,11 +226,16 @@ public sealed class FlujoCompletoTests
     private sealed class EmailFalso : IEmailSender
     {
         public List<CorreoSalida> Correos { get; } = [];
+        public Func<Task>? AntesDeEnviar { get; set; }
 
-        public Task EnviarAsync(CorreoSalida correo, CancellationToken cancellationToken = default)
+        public async Task EnviarAsync(CorreoSalida correo, CancellationToken cancellationToken = default)
         {
+            if (AntesDeEnviar is { } antesDeEnviar)
+            {
+                await antesDeEnviar();
+            }
+
             Correos.Add(correo);
-            return Task.CompletedTask;
         }
     }
 }

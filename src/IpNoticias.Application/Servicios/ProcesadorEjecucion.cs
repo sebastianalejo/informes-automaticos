@@ -17,6 +17,9 @@ public sealed class ProcesadorEjecucion
 {
     private const string CuerpoCorreoPorDefecto =
         "<p>Adjuntamos el informe solicitado en formato PDF y Excel.</p><p>Área CORES · IP Noticias</p>";
+    private static readonly ResultadoProcesamientoDto EjecucionModificada = new(
+        ResultadoProcesamiento.NoProcesable,
+        "La ejecución cambió de estado durante el procesamiento.");
 
     private readonly IEjecucionRepository _ejecuciones;
     private readonly IInformeRepository _informes;
@@ -78,8 +81,10 @@ public sealed class ProcesadorEjecucion
         {
             if (ejecucion.Estado == EstadoEjecucion.EnCola)
             {
-                ejecucion.IniciarGeneracion(ahora);
-                await _ejecuciones.ActualizarAsync(ejecucion, cancellationToken);
+                if (!await CambiarAsync(ejecucion, ejecucion.IniciarGeneracion, cancellationToken))
+                {
+                    return EjecucionModificada;
+                }
 
                 var informe = await _informes.ObtenerPorIdAsync(ejecucion.InformeId, cancellationToken)
                     ?? throw new EntidadNoEncontradaException("informe", ejecucion.InformeId);
@@ -125,7 +130,7 @@ public sealed class ProcesadorEjecucion
                     var pdfPath = await _storage.GuardarAsync($"{carpeta}/informe.pdf", documentos.Pdf, cancellationToken);
                     var excelPath = await _storage.GuardarAsync($"{carpeta}/informe.xlsx", documentos.Excel, cancellationToken);
 
-                    ejecucion.RegistrarDocumentos(htmlPath, pdfPath, excelPath, ahora);
+                    ejecucion.RegistrarDocumentos(htmlPath, pdfPath, excelPath, ejecucion.ActualizadoEn);
 
                     _logger.LogInformation(
                         "Documentos generados para la ejecución {Ejecucion} ({Menciones} menciones).",
@@ -147,8 +152,10 @@ public sealed class ProcesadorEjecucion
 
                 if (informe.RequiereRevision)
                 {
-                    ejecucion.MarcarPendienteRevision(ahora);
-                    await _ejecuciones.ActualizarAsync(ejecucion, cancellationToken);
+                    if (!await CambiarAsync(ejecucion, ejecucion.MarcarPendienteRevision, cancellationToken))
+                    {
+                        return EjecucionModificada;
+                    }
 
                     _logger.LogInformation(
                         "Informe {Informe} generado y pendiente de revisión ({Ejecucion}).",
@@ -160,8 +167,10 @@ public sealed class ProcesadorEjecucion
                         "Informe generado. Pendiente de revisión y aprobación.");
                 }
 
-                ejecucion.MarcarPendienteEnvio(ahora);
-                await _ejecuciones.ActualizarAsync(ejecucion, cancellationToken);
+                if (!await CambiarAsync(ejecucion, ejecucion.MarcarPendienteEnvio, cancellationToken))
+                {
+                    return EjecucionModificada;
+                }
             }
 
             if (ejecucion.Estado == EstadoEjecucion.PendienteEnvio)
@@ -203,6 +212,11 @@ public sealed class ProcesadorEjecucion
                 var fechaInforme = TimeZoneInfo.ConvertTimeFromUtc(ejecucion.PeriodoHasta.AddTicks(-1), _zona);
                 var asunto = $"{informe.Nombre} · {empresa.Nombre} · {fechaInforme:dd/MM/yyyy}";
 
+                if (!await CambiarAsync(ejecucion, ejecucion.IniciarEnvio, cancellationToken))
+                {
+                    return EjecucionModificada;
+                }
+
                 await _emailSender.EnviarAsync(
                     new CorreoSalida(
                         asunto,
@@ -225,9 +239,13 @@ public sealed class ProcesadorEjecucion
                     destinatario.Error = null;
                 }
 
-                await _ejecuciones.ActualizarDestinatariosAsync(destinatarios, cancellationToken);
+                var actualizadoEnAnterior = ejecucion.ActualizadoEn;
                 ejecucion.MarcarEnviado(enviadoEn);
-                await _ejecuciones.ActualizarAsync(ejecucion, cancellationToken);
+                if (!await _ejecuciones.ActualizarSiVigenteAsync(
+                        ejecucion, EstadoEjecucion.Enviando, actualizadoEnAnterior, CancellationToken.None, destinatarios))
+                {
+                    return EjecucionModificada;
+                }
 
                 _logger.LogInformation(
                     "Informe {Informe} enviado a {Destinatarios} destinatarios ({Ejecucion}).",
@@ -245,10 +263,12 @@ public sealed class ProcesadorEjecucion
                 $"La ejecución está en estado {ejecucion.Estado} y no requiere procesamiento.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException &&
-                                   ejecucion.Estado is EstadoEjecucion.GenerandoPdf or EstadoEjecucion.PendienteEnvio)
+                                   ejecucion.Estado is EstadoEjecucion.GenerandoPdf or EstadoEjecucion.PendienteEnvio or EstadoEjecucion.Enviando)
         {
-            ejecucion.RegistrarFallo(ex.Message, ahora);
-            await _ejecuciones.ActualizarAsync(ejecucion, cancellationToken);
+            if (!await CambiarAsync(ejecucion, instante => ejecucion.RegistrarFallo(ex.Message, instante), cancellationToken))
+            {
+                return EjecucionModificada;
+            }
 
             _logger.LogError(
                 ex,
@@ -264,6 +284,14 @@ public sealed class ProcesadorEjecucion
 
             return new ResultadoProcesamientoDto(ResultadoProcesamiento.Fallo, mensaje);
         }
+    }
+
+    private Task<bool> CambiarAsync(Ejecucion ejecucion, Action<DateTime> cambiarEstado, CancellationToken cancellationToken)
+    {
+        var estadoAnterior = ejecucion.Estado;
+        var actualizadoEnAnterior = ejecucion.ActualizadoEn;
+        cambiarEstado(_clock.UtcNow);
+        return _ejecuciones.ActualizarSiVigenteAsync(ejecucion, estadoAnterior, actualizadoEnAnterior, cancellationToken);
     }
 
     private bool TieneDocumentosValidos(Ejecucion ejecucion)

@@ -6,27 +6,6 @@
 @functions {
     private static bool EnLinea(string estado) => estado == "EnLinea";
 
-    private static string ClaseEstado(string estado) => estado switch
-    {
-        "Enviado" => "status-pill status-active",
-        "Error" => "status-pill status-error",
-        "Cancelado" => "status-pill status-inactive",
-        _ => "status-pill status-pending"
-    };
-
-    private static string EtiquetaEstado(string estado) => estado switch
-    {
-        "Programado" => "Programado",
-        "EnCola" => "En cola",
-        "GenerandoPdf" => "Generando PDF",
-        "PendienteRevision" => "Pendiente de revisión",
-        "PendienteEnvio" => "Pendiente de envío",
-        "Enviado" => "Enviado",
-        "Error" => "Fallido",
-        "Cancelado" => "Cancelado",
-        _ => estado
-    };
-
     private static string ClaseTab(string valor, string actual)
         => valor == actual ? "filter-tab active" : "filter-tab";
 
@@ -168,12 +147,12 @@
                     {
                         <tr>
                             <td>
-                                <strong>@ejecucion.Informe</strong>
+                                <a class="record-link" asp-controller="Ejecuciones" asp-action="Details" asp-route-id="@ejecucion.Id">@ejecucion.Informe</a>
                                 <small class="muted-text">Origen: @(ejecucion.Origen == "Programada" ? "Programada" : "Manual")</small>
                             </td>
                             <td>@ejecucion.Empresa</td>
                             <td>
-                                <span class="@ClaseEstado(ejecucion.Estado)">@EtiquetaEstado(ejecucion.Estado)</span>
+                                <span class="@EstadoEjecucionVista.Clase(ejecucion.Estado)">@EstadoEjecucionVista.Etiqueta(ejecucion.Estado)</span>
                                 @if (!string.IsNullOrWhiteSpace(ejecucion.UltimoError))
                                 {
                                     <span class="error-indicator" title="@ejecucion.UltimoError">!</span>

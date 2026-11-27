@@ -3,6 +3,7 @@
     var esHome = controlador.Equals("Home", StringComparison.OrdinalIgnoreCase);
     var esEmpresas = controlador is "Empresas" or "Grupos" or "Destinatarios";
     var esInformes = controlador == "Informes";
+    var esEjecuciones = controlador == "Ejecuciones";
 }
 <!DOCTYPE html>
 <html lang="es">
@@ -23,7 +24,7 @@
                 <a class="sidebar-link @(esHome ? "active" : null)" asp-controller="Home" asp-action="Index"><span class="nav-icon">◼</span> Resumen</a>
                 <a class="sidebar-link @(esEmpresas ? "active" : null)" asp-controller="Empresas" asp-action="Index"><span class="nav-icon">▦</span> Empresas y destinatarios</a>
                 <a class="sidebar-link @(esInformes ? "active" : null)" asp-controller="Informes" asp-action="Index" aria-current="@(esInformes ? "page" : null)"><span class="nav-icon" aria-hidden="true">▤</span> Informes</a>
-                <a class="sidebar-link" asp-controller="Home" asp-action="Index" asp-fragment="ejecuciones"><span class="nav-icon">◷</span> Ejecuciones</a>
+                <a class="sidebar-link @(esEjecuciones ? "active" : null)" asp-controller="Ejecuciones" asp-action="Index" aria-current="@(esEjecuciones ? "page" : null)"><span class="nav-icon" aria-hidden="true">◷</span> Ejecuciones</a>
                 <span class="sidebar-link disabled"><span class="nav-icon">▤</span> Plantillas <small>Próximamente</small></span>
             </nav>
             <div class="sidebar-footer"><span class="status-dot"></span><span>API y worker<br /><small>Monitoreo local</small></span></div>
