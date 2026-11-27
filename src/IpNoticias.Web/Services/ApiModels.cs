@@ -21,7 +21,20 @@ public sealed record InformeDto(
     string Grupo,
     string Periodicidad,
     bool RequiereRevision,
-    bool Activo);
+    bool Activo,
+    ProgramacionDto? Programacion,
+    string? ZonaHoraria);
+
+public sealed record ProgramacionDto(
+    string Hora,
+    int? DiaDelMes,
+    DateTimeOffset ProximaEjecucionUtc,
+    bool Activa,
+    DateTimeOffset? ProximaEjecucionLocal);
+
+public sealed record ProgramarInformeDto(string Hora, int? DiaDelMes);
+
+public sealed record EjecucionSolicitadaDto(Guid Id);
 
 public sealed record GuardarInformeDto(
     Guid EmpresaId,

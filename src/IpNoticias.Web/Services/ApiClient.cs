@@ -81,6 +81,15 @@ public sealed class ApiClient : IApiClient
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task ProgramarInformeAsync(Guid id, ProgramarInformeDto request, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsJsonAsync($"api/informes/{id}/programacion", request, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public Task<EjecucionSolicitadaDto> EjecutarInformeAsync(Guid id, CancellationToken cancellationToken = default) =>
+        PostAsync<EjecucionSolicitadaDto>($"api/informes/{id}/ejecutar", new { }, cancellationToken);
+
     public Task<IReadOnlyList<PlantillaDto>> ObtenerPlantillasAsync(CancellationToken cancellationToken = default) =>
         GetAsync<IReadOnlyList<PlantillaDto>>("api/plantillas", cancellationToken);
 

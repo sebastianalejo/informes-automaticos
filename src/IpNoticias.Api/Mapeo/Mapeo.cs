@@ -22,7 +22,10 @@ public static class Mapeador
     public static PlantillaDetalleResponse ToDetalle(Plantilla plantilla)
         => new(plantilla.Id, plantilla.Nombre, plantilla.Version, plantilla.Html, plantilla.Activa, plantilla.CreadoEn);
 
-    public static InformeResponse ToResponse(InformeResumen resumen, Programacion? programacion = null)
+    public static InformeResponse ToResponse(
+        InformeResumen resumen,
+        Programacion? programacion = null,
+        TimeZoneInfo? zonaHoraria = null)
         => new(
             resumen.Id,
             resumen.Nombre,
@@ -38,13 +41,18 @@ public static class Mapeador
             resumen.ProximaEjecucionUtc,
             resumen.UltimoEstado?.ToString(),
             resumen.UltimaEjecucionUtc,
-            programacion is null
+            programacion is null ? null : ToResponse(programacion, zonaHoraria),
+            zonaHoraria?.Id);
+
+    public static ProgramacionResponse ToResponse(Programacion programacion, TimeZoneInfo? zonaHoraria)
+        => new(
+            programacion.HoraLocal.ToString("HH:mm", CultureInfo.InvariantCulture),
+            programacion.DiaDelMes,
+            programacion.ProximaEjecucionUtc,
+            programacion.Activa,
+            zonaHoraria is null
                 ? null
-                : new ProgramacionResponse(
-                    programacion.HoraLocal.ToString("HH:mm", CultureInfo.InvariantCulture),
-                    programacion.DiaDelMes,
-                    programacion.ProximaEjecucionUtc,
-                    programacion.Activa));
+                : TimeZoneInfo.ConvertTime(new DateTimeOffset(programacion.ProximaEjecucionUtc), zonaHoraria));
 
     public static EjecucionResponse ToResponse(EjecucionResumen resumen)
         => new(

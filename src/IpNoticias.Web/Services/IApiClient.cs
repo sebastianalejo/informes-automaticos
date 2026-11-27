@@ -17,6 +17,8 @@ public interface IApiClient
     Task<InformeDto?> ObtenerInformeAsync(Guid id, CancellationToken cancellationToken = default);
     Task<InformeCreadoDto> CrearInformeAsync(GuardarInformeDto request, CancellationToken cancellationToken = default);
     Task ActualizarInformeAsync(Guid id, GuardarInformeDto request, CancellationToken cancellationToken = default);
+    Task ProgramarInformeAsync(Guid id, ProgramarInformeDto request, CancellationToken cancellationToken = default);
+    Task<EjecucionSolicitadaDto> EjecutarInformeAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PlantillaDto>> ObtenerPlantillasAsync(CancellationToken cancellationToken = default);
     Task<DashboardDto> ObtenerDashboardAsync(string categoria, int limite = 20, CancellationToken cancellationToken = default);
     Task<EstadoServiciosDto> ObtenerEstadoServiciosAsync(CancellationToken cancellationToken = default);

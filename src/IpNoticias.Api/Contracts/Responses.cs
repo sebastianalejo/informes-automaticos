@@ -20,7 +20,8 @@ public sealed record ProgramacionResponse(
     string Hora,
     int? DiaDelMes,
     DateTime ProximaEjecucionUtc,
-    bool Activa);
+    bool Activa,
+    DateTimeOffset? ProximaEjecucionLocal = null);
 
 public sealed record InformeResponse(
     Guid Id,
@@ -37,7 +38,8 @@ public sealed record InformeResponse(
     DateTime? ProximaEjecucionUtc,
     string? UltimoEstado,
     DateTime? UltimaEjecucionUtc,
-    ProgramacionResponse? Programacion);
+    ProgramacionResponse? Programacion,
+    string? ZonaHoraria = null);
 
 public sealed record EjecucionResponse(
     Guid Id,

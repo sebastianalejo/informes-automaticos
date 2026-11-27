@@ -1,3 +1,4 @@
+@using System.Globalization
 @model IpNoticias.Web.Services.InformeDto
 @{
     ViewData["Title"] = "Detalle del informe";
@@ -29,3 +30,60 @@
         </dd>
     </dl>
 </div>
+
+<section class="form-panel mt-3" aria-labelledby="titulo-programacion">
+    <h2 class="mb-3" id="titulo-programacion">Programación</h2>
+    @if (Model.Programacion is { } programacion)
+    {
+        var frecuencia = Model.Periodicidad == "Mensual"
+            ? $"El día {programacion.DiaDelMes ?? 1} de cada mes"
+            : "Todos los días";
+        <p class="mb-2">
+            @frecuencia a las <strong>@programacion.Hora</strong>
+            @if (Model.ZonaHoraria is { } zona)
+            {
+                <span>(@zona)</span>
+            }
+        </p>
+        @if (!Model.Activo)
+        {
+            <p class="form-hint">La programación se aplicará cuando el informe esté activo.</p>
+        }
+        else if (!programacion.Activa)
+        {
+            <p class="form-hint">Programación inactiva. Guarda un horario para activarla.</p>
+        }
+        else
+        {
+            var proxima = programacion.ProximaEjecucionLocal ?? programacion.ProximaEjecucionUtc;
+            <p>
+                Próxima ejecución el
+                <time class="fw-semibold" datetime="@proxima.ToString("O", CultureInfo.InvariantCulture)">
+                    @proxima.ToString("dd/MM/yyyy 'a las' HH:mm", CultureInfo.InvariantCulture)
+                </time>
+                @if (programacion.ProximaEjecucionLocal is null)
+                {
+                    <span>UTC</span>
+                }
+            </p>
+        }
+    }
+    else
+    {
+        <p class="mb-3">Aún no hay una programación para este informe.</p>
+    }
+    <a class="btn btn-outline-secondary" asp-action="Programar" asp-route-id="@Model.Id">
+        @(Model.Programacion is null ? "Programar informe" : "Editar programación")
+    </a>
+</section>
+
+<section class="form-panel mt-3" aria-labelledby="titulo-ejecucion-manual">
+    <h2 class="mb-3" id="titulo-ejecucion-manual">Ejecución manual</h2>
+    <p>Solicita una ejecución para @(Model.Periodicidad == "Mensual" ? "el mes anterior completo" : "el día anterior completo").</p>
+    <form asp-action="Ejecutar" asp-route-id="@Model.Id" method="post">
+        <button class="btn btn-primary" type="submit">
+            <span class="submit-label">Ejecutar ahora</span>
+            <span class="loading-label d-none">Solicitando ejecución…</span>
+        </button>
+    </form>
+</section>

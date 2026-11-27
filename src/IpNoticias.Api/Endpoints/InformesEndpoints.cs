@@ -24,6 +24,7 @@ public static class InformesEndpoints
             Guid id,
             IInformeRepository repositorio,
             IProgramacionRepository programaciones,
+            TimeZoneInfo zonaHoraria,
             CancellationToken ct) =>
         {
             var resumen = await BuscarAsync(repositorio, id, ct);
@@ -33,7 +34,7 @@ public static class InformesEndpoints
             }
 
             var programacion = await programaciones.ObtenerPorInformeAsync(id, ct);
-            return Results.Ok(Mapeador.ToResponse(resumen, programacion));
+            return Results.Ok(Mapeador.ToResponse(resumen, programacion, zonaHoraria));
         });
 
         group.MapPost("/", async (
@@ -151,6 +152,7 @@ public static class InformesEndpoints
             ProgramarRequest request,
             ServicioInformes servicio,
             IProgramacionRepository programaciones,
+            TimeZoneInfo zonaHoraria,
             CancellationToken ct) =>
         {
             if (!Validador.TryHora(request.Hora, out var hora))
@@ -174,11 +176,7 @@ public static class InformesEndpoints
 
             return programacion is null
                 ? Results.NoContent()
-                : Results.Ok(new ProgramacionResponse(
-                    programacion.HoraLocal.ToString("HH:mm"),
-                    programacion.DiaDelMes,
-                    programacion.ProximaEjecucionUtc,
-                    programacion.Activa));
+                : Results.Ok(Mapeador.ToResponse(programacion, zonaHoraria));
         });
 
         group.MapPost("/{id:guid}/ejecutar", async (

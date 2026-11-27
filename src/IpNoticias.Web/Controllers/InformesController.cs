@@ -1,3 +1,4 @@
+using System.Net;
 using IpNoticias.Web.Models;
 using IpNoticias.Web.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -100,6 +101,47 @@ public sealed class InformesController(
     }
 
     [HttpGet]
+    public Task<IActionResult> Programar([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        GestionarProgramacionAsync(id, formulario: null, cancellationToken);
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> Programar(
+        [FromRoute] Guid id,
+        ProgramacionInformeViewModel formulario,
+        CancellationToken cancellationToken) =>
+        GestionarProgramacionAsync(id, formulario, cancellationToken);
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Ejecutar([FromRoute] Guid id, CancellationToken cancellationToken)
+    {
+        if (id == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var ejecucion = await apiClient.EjecutarInformeAsync(id, cancellationToken);
+            TempData["SuccessMessage"] = $"Solicitud de ejecución recibida. Identificador {ejecucion.Id}.";
+        }
+        catch (ApiException exception) when (exception.StatusCode == (int)HttpStatusCode.NotFound)
+        {
+            return NotFound();
+        }
+        catch (Exception exception) when (EsErrorDeApi(exception, cancellationToken))
+        {
+            logger.LogWarning(exception, "No se pudo confirmar la ejecución del informe {InformeId}.", id);
+            TempData["ErrorMessage"] = exception is ApiException { StatusCode: < 500 } error
+                ? error.Message
+                : "No se pudo confirmar la ejecución. Revisa las ejecuciones recientes en el Resumen.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Grupos(Guid empresaId, CancellationToken cancellationToken)
     {
         if (empresaId == Guid.Empty)
@@ -117,6 +159,67 @@ public sealed class InformesController(
             logger.LogWarning(exception, "No se pudieron cargar los grupos de la empresa {EmpresaId}.", empresaId);
             return StatusCode(StatusCodes.Status502BadGateway);
         }
+    }
+
+    private async Task<IActionResult> GestionarProgramacionAsync(
+        Guid id,
+        ProgramacionInformeViewModel? formulario,
+        CancellationToken cancellationToken)
+    {
+        if (id == Guid.Empty)
+        {
+            return NotFound();
+        }
+
+        InformeDto? informe;
+        try
+        {
+            informe = await apiClient.ObtenerInformeAsync(id, cancellationToken);
+        }
+        catch (Exception exception) when (EsErrorDeApi(exception, cancellationToken))
+        {
+            logger.LogWarning(exception, "No se pudo cargar la programación del informe {InformeId}.", id);
+            TempData["ErrorMessage"] = "No se pudo abrir la programación del informe.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (informe is null)
+        {
+            return NotFound();
+        }
+
+        if (formulario is null)
+        {
+            formulario = new ProgramacionInformeViewModel
+            {
+                Hora = informe.Programacion?.Hora,
+                DiaDelMes = informe.Programacion?.DiaDelMes
+            };
+        }
+        else if (ModelState.IsValid)
+        {
+            try
+            {
+                var diaDelMes = informe.Periodicidad == "Mensual" ? formulario.DiaDelMes : null;
+                await apiClient.ProgramarInformeAsync(id, new ProgramarInformeDto(formulario.Hora!, diaDelMes), cancellationToken);
+                TempData["SuccessMessage"] = "Se guardó la programación del informe.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            catch (ApiException exception) when (exception.StatusCode == (int)HttpStatusCode.NotFound)
+            {
+                return NotFound();
+            }
+            catch (Exception exception) when (EsErrorDeApi(exception, cancellationToken))
+            {
+                logger.LogWarning(exception, "No se pudo guardar la programación del informe {InformeId}.", id);
+                ModelState.AddModelError(string.Empty, exception is ApiException { StatusCode: < 500 } error
+                    ? error.Message
+                    : "No se pudo confirmar el guardado. Consulta el detalle del informe antes de intentarlo de nuevo.");
+            }
+        }
+
+        formulario.Informe = informe;
+        return View(nameof(Programar), formulario);
     }
 
     private async Task<IActionResult> GuardarAsync(

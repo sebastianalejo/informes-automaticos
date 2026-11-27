@@ -1,0 +1,49 @@
+@model ProgramacionInformeViewModel
+@{
+    ViewData["Title"] = "Programar informe";
+}
+
+<div class="breadcrumb-line">
+    <a asp-action="Index">Informes</a>
+    <span>/</span>
+    <a asp-action="Details" asp-route-id="@Model.Informe.Id">@Model.Informe.Nombre</a>
+</div>
+<div class="page-heading compact-heading"><h1>Programar informe</h1></div>
+
+<div class="form-panel">
+    <form asp-action="Programar" asp-route-id="@Model.Informe.Id" method="post">
+        <div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label asp-for="Hora" class="form-label"></label>
+                <input asp-for="Hora" type="time" step="60" class="form-control" required aria-describedby="hora-zona" />
+                <div id="hora-zona" class="form-text">
+                    @(Model.Informe.ZonaHoraria is { } zona ? $"Hora local ({zona})." : "Hora local del servicio.")
+                </div>
+                <span asp-validation-for="Hora" class="text-danger"></span>
+            </div>
+            @if (Model.Informe.Periodicidad == "Mensual")
+            {
+                <div class="col-md-6 mb-3">
+                    <label asp-for="DiaDelMes" class="form-label"></label>
+                    <input asp-for="DiaDelMes" type="number" min="1" max="31" class="form-control" aria-describedby="dia-ayuda" />
+                    <div id="dia-ayuda" class="form-text">
+                        Si lo dejas vacío, se usa el día 1. Si el mes es más corto, se usa su último día.
+                    </div>
+                    <span asp-validation-for="DiaDelMes" class="text-danger"></span>
+                </div>
+            }
+        </div>
+        <div class="form-actions">
+            <a class="btn btn-light" asp-action="Details" asp-route-id="@Model.Informe.Id">Cancelar</a>
+            <button class="btn btn-primary" type="submit">
+                <span class="submit-label">Guardar programación</span>
+                <span class="loading-label d-none">Guardando…</span>
+            </button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
