@@ -8,6 +8,8 @@ public interface IEmpresaRepository
 
     Task<Empresa?> ObtenerPorIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<int> ContarAsync(CancellationToken cancellationToken = default);
+
     Task CrearAsync(Empresa empresa, CancellationToken cancellationToken = default);
 
     Task<bool> EliminarAsync(Guid id, CancellationToken cancellationToken = default);

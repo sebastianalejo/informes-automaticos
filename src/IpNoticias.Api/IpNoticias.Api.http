@@ -8,6 +8,18 @@ Accept: application/json
 GET {{IpNoticias.Api_HostAddress}}/api/demo/estado
 Accept: application/json
 
+### Dashboard de monitoreo (todas las ejecuciones)
+GET {{IpNoticias.Api_HostAddress}}/api/dashboard?categoria=todos&limite=20
+Accept: application/json
+
+### Dashboard filtrado por pendientes
+GET {{IpNoticias.Api_HostAddress}}/api/dashboard?categoria=pendientes&limite=20
+Accept: application/json
+
+### Estado de la API y del worker
+GET {{IpNoticias.Api_HostAddress}}/api/monitoreo/servicios
+Accept: application/json
+
 ### Empresas
 GET {{IpNoticias.Api_HostAddress}}/api/empresas
 Accept: application/json

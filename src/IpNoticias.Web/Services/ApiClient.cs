@@ -57,6 +57,17 @@ public sealed class ApiClient : IApiClient
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public Task<DashboardDto> ObtenerDashboardAsync(
+        string categoria,
+        int limite = 20,
+        CancellationToken cancellationToken = default) =>
+        GetAsync<DashboardDto>(
+            $"api/dashboard?categoria={Uri.EscapeDataString(categoria)}&limite={limite}",
+            cancellationToken);
+
+    public Task<EstadoServiciosDto> ObtenerEstadoServiciosAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<EstadoServiciosDto>("api/monitoreo/servicios", cancellationToken);
+
     private async Task<T> GetAsync<T>(string uri, CancellationToken cancellationToken)
     {
         using var response = await _httpClient.GetAsync(uri, cancellationToken);

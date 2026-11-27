@@ -4,7 +4,7 @@ Este guion recorre el flujo completo del BPMN usando los datos de ejemplo.
 
 ## Preparación
 
-1. Abrir dos terminales en la raíz del proyecto.
+1. Abrir tres terminales en la raíz del proyecto.
 2. Terminal 1:
 
 ```bash
@@ -17,7 +17,13 @@ dotnet run --project src/IpNoticias.Api --urls http://localhost:5080
 dotnet run --project src/IpNoticias.Worker
 ```
 
-4. Abrir Swagger: <http://localhost:5080/swagger>
+4. Terminal 3:
+
+```bash
+dotnet run --project src/IpNoticias.Web --urls http://localhost:5290
+```
+
+5. Abrir el dashboard: <http://localhost:5290> y Swagger: <http://localhost:5080/swagger>
 
 > La primera ejecución crea la base y carga las 5,381 menciones. Puede tardar unos segundos.
 
@@ -52,6 +58,37 @@ Invoke-RestMethod http://localhost:5080/api/informes | Format-Table nombre, empr
 | Informe diario de menciones | Grupo Andino S.A. | Diario 08:00 | No |
 | Informe mensual consolidado | Banco Pacífico | Mensual día 1, 09:00 | Sí |
 | Reporte diario de marca | Telecom Sur | Diario 18:00 | No |
+
+## Paso 2.1 — Dashboard de monitoreo
+
+Abrir <http://localhost:5290>. El panel muestra:
+
+- Cantidad de **empresas** e **informes**.
+- Totales de ejecuciones **pendientes, enviadas, fallidas y canceladas**.
+- **Ejecuciones recientes** con enlaces a PDF y Excel.
+- Estado de **API** y **worker**.
+
+Probar los filtros:
+
+- **Todas:** `/`
+- **Pendientes:** `/?categoria=pendientes`
+- **Enviadas:** `/?categoria=enviados`
+- **Fallidas:** `/?categoria=fallidos`
+- **Canceladas:** `/?categoria=cancelados`
+
+Para comprobar el estado del worker:
+
+1. Detener la terminal del worker.
+2. Esperar 35 segundos.
+3. Actualizar el dashboard: el worker aparece como **Sin señal**.
+4. Volver a iniciar el worker: en pocos segundos pasa a **En línea**.
+
+También se puede consultar por API:
+
+```powershell
+Invoke-RestMethod "http://localhost:5080/api/dashboard?categoria=todos&limite=10"
+Invoke-RestMethod "http://localhost:5080/api/monitoreo/servicios"
+```
 
 ## Paso 3 — Ejecutar el informe diario
 

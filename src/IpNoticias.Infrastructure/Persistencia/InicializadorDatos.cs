@@ -82,6 +82,7 @@ public sealed class InicializadorDatos
             DELETE FROM CO_MA_GRUPO_CONTACTO;
             DELETE FROM CO_MA_PLANTILLA;
             DELETE FROM CO_MA_EMPRESA;
+            DELETE FROM CO_MA_SERVICIO;
             DELETE FROM CO_MA_META;
             """;
 

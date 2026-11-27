@@ -1,4 +1,9 @@
-﻿<!DOCTYPE html>
+﻿@{
+    var controlador = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var esHome = controlador.Equals("Home", StringComparison.OrdinalIgnoreCase);
+    var esEmpresas = controlador is "Empresas" or "Grupos" or "Destinatarios";
+}
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="utf-8" />
@@ -11,23 +16,23 @@
 <body>
     <div class="app-shell">
         <aside class="sidebar">
-            <a class="brand" asp-controller="Empresas" asp-action="Index"><span class="brand-mark">IP</span><span><strong>IP Noticias</strong><small>Informes automáticos</small></span></a>
+            <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-mark">IP</span><span><strong>IP Noticias</strong><small>Informes automáticos</small></span></a>
             <div class="sidebar-section-label">Módulos</div>
             <nav class="sidebar-nav" aria-label="Navegación principal">
-                <a class="sidebar-link" asp-controller="Home" asp-action="Index"><span class="nav-icon">◼</span> Resumen</a>
-                <a class="sidebar-link active" asp-controller="Empresas" asp-action="Index"><span class="nav-icon">▦</span> Empresas y destinatarios</a>
+                <a class="sidebar-link @(esHome ? "active" : null)" asp-controller="Home" asp-action="Index"><span class="nav-icon">◼</span> Resumen</a>
+                <a class="sidebar-link @(esEmpresas ? "active" : null)" asp-controller="Empresas" asp-action="Index"><span class="nav-icon">▦</span> Empresas y destinatarios</a>
+                <a class="sidebar-link" asp-controller="Home" asp-action="Index" asp-fragment="ejecuciones"><span class="nav-icon">◷</span> Ejecuciones</a>
                 <span class="sidebar-link disabled"><span class="nav-icon">▤</span> Plantillas <small>Próximamente</small></span>
-                <span class="sidebar-link disabled"><span class="nav-icon">◷</span> Informes y ejecuciones <small>Próximamente</small></span>
             </nav>
-            <div class="sidebar-footer"><span class="status-dot"></span><span>API configurada<br /><small>Entorno local</small></span></div>
+            <div class="sidebar-footer"><span class="status-dot"></span><span>API y worker<br /><small>Monitoreo local</small></span></div>
         </aside>
         <div class="main-area">
-            <header class="topbar"><div class="topbar-title">@ViewData["Title"]</div><div class="topbar-context">Administración de informes <span class="user-chip">IP</span></div></header>
+            <header class="topbar"><div class="topbar-title">@ViewData["Title"]</div><div class="topbar-context">Monitoreo de informes <span class="user-chip">IP</span></div></header>
             <main class="content-area" role="main">
                 <partial name="_Alerts" />
                 @RenderBody()
             </main>
-            <footer class="app-footer">IP Noticias <span>·</span> Módulo de empresas y destinatarios</footer>
+            <footer class="app-footer">IP Noticias <span>·</span> Automatización de informes</footer>
         </div>
     </div>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

@@ -13,6 +13,7 @@ builder.Configuration.AddUserSecrets<Program>(optional: true);
 builder.Services.AgregarInfraestructura(builder.Configuration);
 builder.Services.AgregarAplicacion();
 builder.Services.AddHostedService<InformesWorker>();
+builder.Services.AddHostedService<LatidoWorkerService>();
 
 var host = builder.Build();
 

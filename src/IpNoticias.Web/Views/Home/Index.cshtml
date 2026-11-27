@@ -1,5 +1,213 @@
-﻿@{
+﻿@model IpNoticias.Web.Models.DashboardViewModel
+@{
     ViewData["Title"] = "Resumen";
 }
-<div class="page-heading"><div><p class="eyebrow">IP Noticias</p><h1>Centro de administración</h1><p class="page-description">Selecciona un módulo para comenzar a trabajar.</p></div></div>
-<div class="content-panel welcome-panel"><div class="welcome-accent"></div><h2>Empresas y destinatarios</h2><p>Administra las empresas, grupos de contacto y destinatarios que reciben los informes automáticos.</p><a class="btn btn-primary" asp-controller="Empresas" asp-action="Index">Ir a empresas</a></div>
+
+@functions {
+    private static bool EnLinea(string estado) => estado == "EnLinea";
+
+    private static string ClaseEstado(string estado) => estado switch
+    {
+        "Enviado" => "status-pill status-active",
+        "Error" => "status-pill status-error",
+        "Cancelado" => "status-pill status-inactive",
+        _ => "status-pill status-pending"
+    };
+
+    private static string EtiquetaEstado(string estado) => estado switch
+    {
+        "Programado" => "Programado",
+        "EnCola" => "En cola",
+        "GenerandoPdf" => "Generando PDF",
+        "PendienteRevision" => "Pendiente de revisión",
+        "PendienteEnvio" => "Pendiente de envío",
+        "Enviado" => "Enviado",
+        "Error" => "Fallido",
+        "Cancelado" => "Cancelado",
+        _ => estado
+    };
+
+    private static string ClaseTab(string valor, string actual)
+        => valor == actual ? "filter-tab active" : "filter-tab";
+
+    private static string TituloListado(string categoria) => categoria switch
+    {
+        "pendientes" => "Ejecuciones pendientes",
+        "enviados" => "Ejecuciones enviadas",
+        "fallidos" => "Ejecuciones fallidas",
+        "cancelados" => "Ejecuciones canceladas",
+        _ => "Ejecuciones recientes"
+    };
+
+    private static string UrlApi(string baseUrl, string ruta)
+        => $"{baseUrl.TrimEnd('/')}/{ruta.TrimStart('/')}";
+}
+
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">Monitoreo</p>
+        <h1>Centro de monitoreo</h1>
+        <p class="page-description">Resumen de empresas, informes y ejecuciones del sistema de envíos automáticos.</p>
+    </div>
+    <a class="btn btn-light" href="@UrlApi(Model.ApiBaseUrl, "swagger")" target="_blank" rel="noopener">Abrir Swagger</a>
+</div>
+
+@if (ViewData["LoadError"] is string loadError)
+{
+    <div class="alert alert-danger" role="alert"><strong>No se pudo cargar el monitoreo.</strong> @loadError</div>
+}
+
+<div class="dashboard-status-grid">
+    <div class="status-card @(EnLinea(Model.Dashboard.Servicios.Api.Estado) ? "status-card-online" : "status-card-offline")">
+        <span class="status-dot"></span>
+        <div>
+            <strong>API</strong>
+            <span class="status-value">@(EnLinea(Model.Dashboard.Servicios.Api.Estado) ? "En línea" : "Sin señal")</span>
+            <small>
+                @if (Model.Dashboard.Servicios.Api.UltimaSenalUtc is DateTime apiUtc)
+                {
+                    @($"Última respuesta: {apiUtc.ToLocalTime():dd/MM/yyyy HH:mm:ss}")
+                }
+                else
+                {
+                    <text>Sin datos de la API</text>
+                }
+            </small>
+        </div>
+    </div>
+
+    <div class="status-card @(EnLinea(Model.Dashboard.Servicios.Worker.Estado) ? "status-card-online" : "status-card-offline")">
+        <span class="status-dot"></span>
+        <div>
+            <strong>Worker</strong>
+            <span class="status-value">@(EnLinea(Model.Dashboard.Servicios.Worker.Estado) ? "En línea" : "Sin señal")</span>
+            <small>
+                @if (Model.Dashboard.Servicios.Worker.UltimaSenalUtc is DateTime workerUtc)
+                {
+                    @($"Último latido: {workerUtc.ToLocalTime():dd/MM/yyyy HH:mm:ss} · hace {Model.Dashboard.Servicios.Worker.SegundosSinSenal} s")
+                }
+                else
+                {
+                    <text>Sin latido registrado. Iniciá el proyecto IpNoticias.Worker.</text>
+                }
+            </small>
+        </div>
+    </div>
+</div>
+
+<div class="metric-grid">
+    <div class="metric-card">
+        <span class="metric-label">Empresas</span>
+        <strong class="metric-value">@Model.Dashboard.Empresas</strong>
+    </div>
+    <div class="metric-card">
+        <span class="metric-label">Informes</span>
+        <strong class="metric-value">@Model.Dashboard.Informes</strong>
+    </div>
+    <div class="metric-card metric-pending">
+        <span class="metric-label">Pendientes</span>
+        <strong class="metric-value">@Model.Dashboard.Totales.Pendientes</strong>
+    </div>
+    <div class="metric-card metric-sent">
+        <span class="metric-label">Enviados</span>
+        <strong class="metric-value">@Model.Dashboard.Totales.Enviados</strong>
+    </div>
+    <div class="metric-card metric-failed">
+        <span class="metric-label">Fallidos</span>
+        <strong class="metric-value">@Model.Dashboard.Totales.Fallidos</strong>
+    </div>
+</div>
+
+<div class="dashboard-toolbar">
+    <div class="filter-tabs" role="tablist">
+        <a class="@ClaseTab("todos", Model.Categoria)" asp-action="Index" asp-route-categoria="todos">Todas <span class="count">@Model.Dashboard.Totales.Total</span></a>
+        <a class="@ClaseTab("pendientes", Model.Categoria)" asp-action="Index" asp-route-categoria="pendientes">Pendientes <span class="count">@Model.Dashboard.Totales.Pendientes</span></a>
+        <a class="@ClaseTab("enviados", Model.Categoria)" asp-action="Index" asp-route-categoria="enviados">Enviadas <span class="count">@Model.Dashboard.Totales.Enviados</span></a>
+        <a class="@ClaseTab("fallidos", Model.Categoria)" asp-action="Index" asp-route-categoria="fallidos">Fallidas <span class="count">@Model.Dashboard.Totales.Fallidos</span></a>
+        <a class="@ClaseTab("cancelados", Model.Categoria)" asp-action="Index" asp-route-categoria="cancelados">Canceladas <span class="count">@Model.Dashboard.Totales.Cancelados</span></a>
+    </div>
+    <div class="dashboard-actions">
+        <span class="dashboard-updated">Actualizado @Model.Dashboard.GeneradoEnUtc.ToLocalTime().ToString("HH:mm:ss") · se actualiza cada 15 s</span>
+        <a class="btn btn-sm btn-light" asp-action="Index" asp-route-categoria="@Model.Categoria">Actualizar</a>
+    </div>
+</div>
+
+<div class="content-panel" id="ejecuciones">
+    <div class="panel-header">
+        <div>
+            <h2>@TituloListado(Model.Categoria)</h2>
+            <span class="muted-text">@Model.Dashboard.Listado.Count registros</span>
+        </div>
+        <span class="muted-text">Total histórico: @Model.Dashboard.Totales.Total ejecuciones</span>
+    </div>
+
+    @if (Model.Dashboard.Listado.Count == 0)
+    {
+        <div class="panel-empty">
+            <p>No hay ejecuciones en esta categoría.</p>
+            <a asp-action="Index" asp-route-categoria="todos">Ver todas las ejecuciones</a>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table data-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Informe</th>
+                        <th>Empresa</th>
+                        <th>Estado</th>
+                        <th>Periodo</th>
+                        <th>Intentos</th>
+                        <th>Creado</th>
+                        <th class="text-end">Archivos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var ejecucion in Model.Dashboard.Listado)
+                    {
+                        <tr>
+                            <td>
+                                <strong>@ejecucion.Informe</strong>
+                                <small class="muted-text">Origen: @(ejecucion.Origen == "Programada" ? "Programada" : "Manual")</small>
+                            </td>
+                            <td>@ejecucion.Empresa</td>
+                            <td>
+                                <span class="@ClaseEstado(ejecucion.Estado)">@EtiquetaEstado(ejecucion.Estado)</span>
+                                @if (!string.IsNullOrWhiteSpace(ejecucion.UltimoError))
+                                {
+                                    <span class="error-indicator" title="@ejecucion.UltimoError">!</span>
+                                }
+                            </td>
+                            <td>
+                                <span>@ejecucion.PeriodoDesde.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                                <small class="muted-text">al @ejecucion.PeriodoHasta.AddTicks(-1).ToLocalTime().ToString("dd/MM/yyyy")</small>
+                            </td>
+                            <td>@ejecucion.Intentos / @ejecucion.MaxIntentos</td>
+                            <td>@ejecucion.CreadoEn.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="text-end actions-cell">
+                                @if (ejecucion.TieneDocumentos)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" href="@UrlApi(Model.ApiBaseUrl, $"api/ejecuciones/{ejecucion.Id}/pdf")" target="_blank" rel="noopener">PDF</a>
+                                    <a class="btn btn-sm btn-outline-secondary" href="@UrlApi(Model.ApiBaseUrl, $"api/ejecuciones/{ejecucion.Id}/excel")" target="_blank" rel="noopener">Excel</a>
+                                }
+                                else
+                                {
+                                    <span class="muted-text">Sin archivos</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        window.setTimeout(function () {
+            window.location.reload();
+        }, 15000);
+    </script>
+}

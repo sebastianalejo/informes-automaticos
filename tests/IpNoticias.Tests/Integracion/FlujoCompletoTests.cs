@@ -4,6 +4,7 @@ using IpNoticias.Application;
 using IpNoticias.Application.Abstractions;
 using IpNoticias.Application.Models;
 using IpNoticias.Application.Servicios;
+using IpNoticias.Domain.Entities;
 using IpNoticias.Domain.Enums;
 using IpNoticias.Infrastructure;
 using IpNoticias.Infrastructure.Persistencia;
@@ -118,6 +119,47 @@ public sealed class FlujoCompletoTests
             var mensualEnviada = await repositorioEjecuciones.ObtenerPorIdAsync(ejecucionMensualId);
             mensualEnviada!.Estado.Should().Be(EstadoEjecucion.Enviado);
             mensualEnviada.EnviadoEn.Should().NotBeNull();
+
+            var reloj = scope.ServiceProvider.GetRequiredService<IClock>();
+            var repositorioServicios = scope.ServiceProvider.GetRequiredService<IServicioRepository>();
+            var dashboardServicio = scope.ServiceProvider.GetRequiredService<ServicioDashboard>();
+
+            var sinLatido = await dashboardServicio.ObtenerAsync(CategoriaEjecucion.Todos, 20);
+            sinLatido.Servicios.Worker.Estado.Should().Be(EstadosServicio.SinSenal);
+
+            await repositorioServicios.RegistrarLatidoAsync("worker", "Worker activo", reloj.UtcNow);
+
+            var dashboard = await dashboardServicio.ObtenerAsync(CategoriaEjecucion.Todos, 20);
+            dashboard.Empresas.Should().Be(3);
+            dashboard.Informes.Should().Be(3);
+            dashboard.Totales.Total.Should().Be(2);
+            dashboard.Totales.Pendientes.Should().Be(0);
+            dashboard.Totales.Enviados.Should().Be(2);
+            dashboard.Totales.Fallidos.Should().Be(0);
+            dashboard.Recientes.Should().HaveCount(2);
+            dashboard.Listado.Should().HaveCount(2);
+            dashboard.Servicios.Worker.Estado.Should().Be(EstadosServicio.EnLinea);
+
+            var fallida = new Ejecucion
+            {
+                Id = Guid.NewGuid(),
+                InformeId = diario.Id,
+                PeriodoDesde = new DateTime(2026, 1, 1, 5, 0, 0, DateTimeKind.Utc),
+                PeriodoHasta = new DateTime(2026, 1, 2, 5, 0, 0, DateTimeKind.Utc),
+                MaxIntentos = 1,
+                CreadoEn = reloj.UtcNow,
+                ActualizadoEn = reloj.UtcNow
+            };
+            fallida.Encolar(reloj.UtcNow);
+            fallida.IniciarGeneracion(reloj.UtcNow);
+            fallida.RegistrarFallo("Fallo de prueba", reloj.UtcNow);
+            await repositorioEjecuciones.CrearAsync(fallida);
+
+            var conFallo = await dashboardServicio.ObtenerAsync(CategoriaEjecucion.Fallidos, 20);
+            conFallo.Totales.Total.Should().Be(3);
+            conFallo.Totales.Enviados.Should().Be(2);
+            conFallo.Totales.Fallidos.Should().Be(1);
+            conFallo.Listado.Should().ContainSingle(e => e.Id == fallida.Id);
         }
         finally
         {
