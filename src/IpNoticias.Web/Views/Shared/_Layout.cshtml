@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>@ViewData["Title"] - IP Noticias</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+	<link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+	<div class="app-shell">
+		<aside class="sidebar">
+			<div class="brand"><span class="brand-mark">IP</span><span>Noticias</span></div>
+			<nav class="nav flex-column mt-4">
+				<a class="nav-link" href="#">Resumen</a>
+				<a class="nav-link" href="#">Empresas</a>
+				<a class="nav-link" href="#">Destinatarios</a>
+				<a class="nav-link active" asp-controller="Plantillas" asp-action="Index">Plantillas</a>
+				<a class="nav-link" href="#">Informes</a>
+			</nav>
+		</aside>
+		<main class="main-content">
+			<header class="topbar"><div><small class="text-muted">Configuración</small><h1>@ViewData["Title"]</h1></div><div class="user-chip">IP</div></header>
+			@RenderBody()
+		</main>
+	</div>
+	<script src="~/js/site.js" asp-append-version="true"></script>
+	@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
