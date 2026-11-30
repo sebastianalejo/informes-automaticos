@@ -1,0 +1,59 @@
+@model IpNoticias.Web.Models.EmpresaListadoViewModel
+@{
+	ViewData["Title"] = "Empresas";
+}
+
+<div class="page-heading">
+	<div>
+		<p class="eyebrow">Administración</p>
+		<h1>Empresas</h1>
+		<p class="page-description">Gestiona las empresas y sus grupos de destinatarios.</p>
+	</div>
+	<a class="btn btn-primary" asp-action="Create"><span class="button-icon">+</span> Nueva empresa</a>
+</div>
+
+@if (ViewData["LoadError"] is string loadError)
+{
+	<div class="alert alert-danger" role="alert"><strong>No se pudo cargar la información.</strong> @loadError</div>
+}
+
+@if (Model.Empresas.Count == 0 && ViewData["LoadError"] is null)
+{
+	<div class="empty-state">
+		<div class="empty-state-icon">E</div>
+		<h2>Aún no hay empresas registradas</h2>
+		<p>Registra la primera empresa para comenzar a organizar sus destinatarios.</p>
+		<a class="btn btn-primary" asp-action="Create">Registrar empresa</a>
+	</div>
+}
+else if (Model.Empresas.Count > 0)
+{
+	<div class="content-panel">
+		<div class="panel-header">
+			<div><h2>Empresas registradas</h2><span class="muted-text">@Model.Empresas.Count registros</span></div>
+			<div class="table-search" data-live-search>
+				<label class="visually-hidden" for="empresa-search">Buscar empresas</label>
+				<span class="search-icon" aria-hidden="true">⌕</span>
+				<input id="empresa-search" class="search-input" type="search" placeholder="Buscar empresa" autocomplete="off" data-search-input data-search-target="#empresas-table" />
+				<button class="search-clear" type="button" aria-label="Limpiar búsqueda" data-search-clear hidden>×</button>
+			</div>
+		</div>
+		<div class="table-responsive">
+			<table id="empresas-table" class="table data-table align-middle">
+				<thead><tr><th>Empresa</th><th>Estado</th><th>Registro</th><th class="text-end">Acciones</th></tr></thead>
+				<tbody>
+				@foreach (var empresa in Model.Empresas)
+				{
+					<tr data-search-row data-search-text="@empresa.Nombre">
+						<td><a class="record-link" asp-action="Details" asp-route-id="@empresa.Id">@empresa.Nombre</a><small class="d-block muted-text">@empresa.Id</small></td>
+						<td><span class="status-pill @(empresa.Activa ? "status-active" : "status-inactive")">@(empresa.Activa ? "Activa" : "Inactiva")</span></td>
+						<td>@empresa.CreadoEn.ToLocalTime().ToString("dd MMM yyyy")</td>
+						<td class="text-end actions-cell"><a class="btn btn-sm btn-outline-secondary" asp-action="Details" asp-route-id="@empresa.Id">Ver detalle</a><a class="btn btn-sm btn-outline-danger" asp-action="Delete" asp-route-id="@empresa.Id">Eliminar</a></td>
+					</tr>
+				}
+				</tbody>
+			</table>
+			<div class="search-empty" data-search-empty hidden>No se encontraron resultados.</div>
+		</div>
+	</div>
+}

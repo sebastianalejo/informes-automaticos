@@ -47,6 +47,23 @@ public sealed class EmpresaRepository : IEmpresaRepository
             });
     }
 
+    public async Task<bool> EliminarAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _factory.AbrirAsync(cancellationToken);
+        var filasAfectadas = await connection.ExecuteAsync(
+            """
+            DELETE FROM CO_MA_EMPRESA
+            WHERE Id = @Id
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM CO_MA_GRUPO_CONTACTO
+                  WHERE EmpresaId = @Id);
+            """,
+            new { Id = id.ToString("D") });
+
+        return filasAfectadas > 0;
+    }
+
     private static Empresa Map(EmpresaRow row) => new()
     {
         Id = Guid.Parse(row.Id),

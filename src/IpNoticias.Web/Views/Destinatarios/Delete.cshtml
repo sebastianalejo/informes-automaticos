@@ -1,0 +1,6 @@
+@model IpNoticias.Web.Models.DestinatarioDeleteViewModel
+@{
+	ViewData["Title"] = "Eliminar destinatario";
+}
+<div class="breadcrumb-line"><a asp-controller="Grupos" asp-action="Details" asp-route-id="@Model.Grupo.Id">@Model.Grupo.Nombre</a><span>/</span><span>Eliminar destinatario</span></div>
+<div class="confirm-panel"><div class="confirm-mark">!</div><p class="eyebrow">Acción irreversible</p><h1>¿Eliminar destinatario?</h1><p>Se eliminará <strong>@Model.Destinatario.Nombre</strong> y dejará de recibir informes de este grupo.</p><div class="confirm-record"><strong>@Model.Destinatario.Nombre</strong><span>@Model.Destinatario.Email</span></div><form asp-action="DeleteConfirmed" method="post"><input type="hidden" name="id" value="@Model.Destinatario.Id" /><input type="hidden" name="grupoId" value="@Model.Grupo.Id" /><div class="form-actions"><a class="btn btn-light" asp-controller="Grupos" asp-action="Details" asp-route-id="@Model.Grupo.Id">Cancelar</a><button type="submit" class="btn btn-danger">Sí, eliminar</button></div></form></div>

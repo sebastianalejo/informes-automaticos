@@ -1,0 +1,29 @@
+@model IpNoticias.Web.Models.GrupoDeleteViewModel
+@{
+	ViewData["Title"] = "Eliminar grupo";
+}
+
+<div class="breadcrumb-line"><a asp-controller="Empresas" asp-action="Details" asp-route-id="@Model.Empresa.Id">@Model.Empresa.Nombre</a><span>/</span><span>Eliminar grupo</span></div>
+
+<div class="confirm-panel">
+	<div class="confirm-mark">!</div>
+	<p class="eyebrow">Acción protegida</p>
+	<h1>¿Eliminar grupo?</h1>
+
+	@if (Model.DestinatariosCount > 0)
+	{
+		<p>El grupo <strong>@Model.Grupo.Nombre</strong> no puede eliminarse porque tiene <strong>@Model.DestinatariosCount destinatario(s)</strong> asociado(s).</p>
+		<div class="limitation-note"><strong>Acción necesaria:</strong> elimina primero los destinatarios. No se eliminarán destinatarios automáticamente.</div>
+		<div class="form-actions"><a class="btn btn-primary" asp-controller="Grupos" asp-action="Details" asp-route-id="@Model.Grupo.Id">Volver al grupo</a></div>
+	}
+	else
+	{
+		<p>Se eliminará <strong>@Model.Grupo.Nombre</strong>. La empresa asociada no se modificará.</p>
+		<div class="confirm-record"><strong>@Model.Grupo.Nombre</strong><span>Empresa: @Model.Empresa.Nombre</span></div>
+		<form asp-action="DeleteConfirmed" method="post">
+			<input type="hidden" name="id" value="@Model.Grupo.Id" />
+			<input type="hidden" name="empresaId" value="@Model.Empresa.Id" />
+			<div class="form-actions"><a class="btn btn-light" asp-controller="Empresas" asp-action="Details" asp-route-id="@Model.Empresa.Id">Cancelar</a><button type="submit" class="btn btn-danger">Sí, eliminar</button></div>
+		</form>
+	}
+</div>

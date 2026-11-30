@@ -1,0 +1,8 @@
+@model IpNoticias.Web.Models.DestinatarioFormViewModel
+@{
+	ViewData["Title"] = "Nuevo destinatario";
+}
+<div class="breadcrumb-line"><a asp-controller="Grupos" asp-action="Details" asp-route-id="@Model.GrupoId">Grupo de contacto</a><span>/</span><span>Nuevo destinatario</span></div>
+<div class="page-heading compact-heading"><div><p class="eyebrow">Destinatarios</p><h1>Nuevo destinatario</h1><p class="page-description">Añade una persona y su correo electrónico al grupo.</p></div></div>
+<div class="form-panel"><form asp-action="Create" method="post"><input asp-for="GrupoId" type="hidden" /><div asp-validation-summary="ModelOnly" class="validation-summary"></div><div class="mb-3"><label asp-for="Nombre" class="form-label"></label><input asp-for="Nombre" class="form-control" autocomplete="name" placeholder="Ej. María García" /><span asp-validation-for="Nombre" class="text-danger"></span></div><div class="mb-4"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" autocomplete="email" type="email" placeholder="nombre@empresa.com" /><span asp-validation-for="Email" class="text-danger"></span><div class="form-hint">La API actual admite una dirección por destinatario.</div></div><div class="form-actions"><a class="btn btn-light" asp-controller="Grupos" asp-action="Details" asp-route-id="@Model.GrupoId">Cancelar</a><button type="submit" class="btn btn-primary">Guardar destinatario</button></div></form></div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
