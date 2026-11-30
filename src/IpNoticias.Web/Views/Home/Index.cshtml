@@ -1,5 +1,40 @@
-﻿@{
-    ViewData["Title"] = "Resumen";
+@model IpNoticias.Web.Models.DashboardViewModel
+@using System.Globalization
+@{
+	ViewData["Title"] = "Resumen";
+	var datos = Model.Datos;
 }
-<div class="page-heading"><div><p class="eyebrow">IP Noticias</p><h1>Centro de administración</h1><p class="page-description">Selecciona un módulo para comenzar a trabajar.</p></div></div>
-<div class="content-panel welcome-panel"><div class="welcome-accent"></div><h2>Empresas y destinatarios</h2><p>Administra las empresas, grupos de contacto y destinatarios que reciben los informes automáticos.</p><a class="btn btn-primary" asp-controller="Empresas" asp-action="Index">Ir a empresas</a></div>
+<div class="page-heading dashboard-heading">
+	<div><p class="eyebrow">IP Noticias</p><h1>Centro de administración</h1><p class="page-description">Estado general de informes y ejecuciones del sistema.</p></div>
+	<form method="get" asp-controller="Home" asp-action="Index"><button class="btn btn-light" type="submit"><span class="button-icon">↻</span>Actualizar</button></form>
+</div>
+@if (datos is null)
+{
+	<div class="dashboard-unavailable" role="alert"><strong>Dashboard no disponible</strong><p>No se pudieron consultar los datos reales de la API. Intenta actualizar nuevamente.</p></div>
+}
+else
+{
+	<section class="dashboard-metrics" aria-label="Indicadores del sistema">
+		<div class="metric-card"><span class="metric-label">Total de informes</span><strong>@datos.TotalInformes</strong><span class="metric-caption">Informes registrados</span></div>
+		<div class="metric-card"><span class="metric-label">Informes activos</span><strong>@datos.InformesActivos</strong><span class="metric-caption">Habilitados para operar</span></div>
+		<div class="metric-card metric-card-pending"><span class="metric-label">Ejecuciones pendientes</span><strong>@datos.EjecucionesPendientes</strong><span class="metric-caption">Procesamiento o revisión</span></div>
+		<div class="metric-card metric-card-success"><span class="metric-label">Ejecuciones enviadas</span><strong>@datos.EjecucionesEnviadas</strong><span class="metric-caption">Estado Enviado</span></div>
+		<div class="metric-card metric-card-error"><span class="metric-label">Ejecuciones con errores</span><strong>@datos.EjecucionesConErrores</strong><span class="metric-caption">Estado Error</span></div>
+	</section>
+	<section class="content-panel dashboard-activity">
+		<div class="panel-header"><div><h2>Actividad reciente</h2><span class="muted-text">Últimas ejecuciones actualizadas</span></div><a class="btn btn-light" asp-controller="Ejecuciones" asp-action="Index">Ver todas</a></div>
+		@if (datos.ActividadReciente.Count == 0)
+		{ <div class="panel-empty"><p>Todavía no hay ejecuciones registradas</p></div> }
+		else
+		{
+			<div class="table-responsive"><table class="table data-table dashboard-table"><thead><tr><th>Informe</th><th>Empresa / grupo</th><th>Estado</th><th>Última actualización</th><th></th></tr></thead><tbody>
+			@foreach (var actividad in datos.ActividadReciente)
+			{
+				var estadoClase = actividad.Estado switch { "Enviado" => "status-sent", "Error" => "status-error", "PendienteRevision" => "status-review", "EnCola" or "Programado" or "GenerandoPdf" or "PendienteEnvio" => "status-pending", "Cancelado" => "status-cancelled", _ => "status-neutral" };
+				<tr><td><strong>@actividad.Informe</strong></td><td>@actividad.Empresa<span class="activity-group">@actividad.Grupo</span></td><td><span class="status-pill @estadoClase">@actividad.Estado</span></td><td>@actividad.FechaActividad.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)</td><td><a class="record-link" asp-controller="Ejecuciones" asp-action="Detalles" asp-route-id="@actividad.Id">Detalle</a></td></tr>
+			}
+			</tbody></table></div>
+		}
+	</section>
+	<p class="dashboard-updated">Actualizado el @Model.ActualizadoEn?.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)</p>
+}

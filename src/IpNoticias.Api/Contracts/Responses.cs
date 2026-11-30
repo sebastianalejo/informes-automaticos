@@ -60,6 +60,22 @@ public sealed record EjecucionResponse(
     DateTime? EnviadoEn,
     bool TieneDocumentos);
 
+public sealed record DashboardResponse(
+    int TotalInformes,
+    int InformesActivos,
+    int EjecucionesPendientes,
+    int EjecucionesEnviadas,
+    int EjecucionesConErrores,
+    IReadOnlyList<ActividadEjecucionResponse> ActividadReciente);
+
+public sealed record ActividadEjecucionResponse(
+    Guid Id,
+    string Informe,
+    string Empresa,
+    string Grupo,
+    string Estado,
+    DateTime FechaActividad);
+
 public sealed record DestinatarioEjecucionResponse(
     Guid Id,
     string Nombre,

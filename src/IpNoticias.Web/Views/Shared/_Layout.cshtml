@@ -6,18 +6,20 @@
     <title>@ViewData["Title"] - IP Noticias</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/IpNoticias.Web.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/IpNoticias.Web.styles.css" />
 </head>
 <body>
+    @{ var currentController = ViewContext.RouteData.Values["controller"]?.ToString(); }
     <div class="app-shell">
         <aside class="sidebar">
             <a class="brand" asp-controller="Empresas" asp-action="Index"><span class="brand-mark">IP</span><span><strong>IP Noticias</strong><small>Informes automáticos</small></span></a>
             <div class="sidebar-section-label">Módulos</div>
             <nav class="sidebar-nav" aria-label="Navegación principal">
-                <a class="sidebar-link" asp-controller="Home" asp-action="Index"><span class="nav-icon">◼</span> Resumen</a>
-                <a class="sidebar-link active" asp-controller="Empresas" asp-action="Index"><span class="nav-icon">▦</span> Empresas y destinatarios</a>
-                <span class="sidebar-link disabled"><span class="nav-icon">▤</span> Plantillas <small>Próximamente</small></span>
-                <span class="sidebar-link disabled"><span class="nav-icon">◷</span> Informes y ejecuciones <small>Próximamente</small></span>
+                <a class="sidebar-link @(currentController == "Home" ? "active" : null)" asp-controller="Home" asp-action="Index"><span class="nav-icon">◼</span> Resumen</a>
+                <a class="sidebar-link @(currentController == "Empresas" ? "active" : null)" asp-controller="Empresas" asp-action="Index"><span class="nav-icon">▦</span> Empresas y destinatarios</a>
+                <a class="sidebar-link @(currentController == "Plantillas" ? "active" : null)" asp-controller="Plantillas" asp-action="Index"><span class="nav-icon">▤</span> Plantillas</a>
+                <a class="sidebar-link @(currentController == "Informes" ? "active" : null)" asp-controller="Informes" asp-action="Index"><span class="nav-icon">◷</span> Informes</a>
+                <a class="sidebar-link @(currentController == "Ejecuciones" ? "active" : null)" asp-controller="Ejecuciones" asp-action="Index"><span class="nav-icon">▶</span> Ejecuciones</a>
             </nav>
             <div class="sidebar-footer"><span class="status-dot"></span><span>API configurada<br /><small>Entorno local</small></span></div>
         </aside>
@@ -27,7 +29,7 @@
                 <partial name="_Alerts" />
                 @RenderBody()
             </main>
-            <footer class="app-footer">IP Noticias <span>·</span> Módulo de empresas y destinatarios</footer>
+            <footer class="app-footer">IP Noticias <span>·</span> Administración de informes automáticos</footer>
         </div>
     </div>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

@@ -1,56 +1,50 @@
 using IpNoticias.Application.Abstractions;
 using IpNoticias.Infrastructure.Configuracion;
+using System.Net.Mail;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Logging;
 using MimeKit;
+using MailKitSmtpClient = MailKit.Net.Smtp.SmtpClient;
 
 namespace IpNoticias.Infrastructure.Correo;
 
 /// <summary>
 /// Envía los informes por SMTP (Gmail con contraseña de aplicación).
-/// Si no hay credenciales configuradas, guarda el correo como .eml para probar el flujo sin enviar.
 /// </summary>
 public sealed class SmtpEmailSender : IEmailSender
 {
     private readonly OpcionesSmtp _opciones;
-    private readonly RutasApp _rutas;
     private readonly ILogger<SmtpEmailSender> _logger;
 
     public SmtpEmailSender(
         OpcionesSmtp opciones,
-        RutasApp rutas,
         ILogger<SmtpEmailSender> logger)
     {
         _opciones = opciones;
-        _rutas = rutas;
         _logger = logger;
     }
 
     public async Task EnviarAsync(CorreoSalida correo, CancellationToken cancellationToken = default)
     {
-        var mensaje = ConstruirMensaje(correo);
-
-        if (_opciones.GuardarEnDisco || !_opciones.TieneCredenciales)
+        if (_opciones.GuardarEnDisco)
         {
-            Directory.CreateDirectory(_rutas.OutboxRoot);
-            var archivo = Path.Combine(
-                _rutas.OutboxRoot,
-                $"correo_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}.eml");
-
-            await using var stream = File.Create(archivo);
-            await mensaje.WriteToAsync(stream, cancellationToken);
-
-            _logger.LogWarning(
-                "SMTP en modo simulación: el correo '{Asunto}' se guardó en {Archivo}. " +
-                "Configure Smtp:User, Smtp:Password y Smtp:FromEmail para enviar por Gmail.",
-                correo.Asunto,
-                archivo);
-            return;
+            throw new InvalidOperationException(
+                "El envío SMTP está deshabilitado porque Smtp:GuardarEnDisco está activado. " +
+                "Desactive esta opción para enviar por SMTP.");
         }
 
-        using var cliente = new SmtpClient { Timeout = 30000 };
+        if (!_opciones.TieneCredenciales)
+        {
+            throw new InvalidOperationException(
+                "La configuración SMTP está incompleta. Configure Smtp:User, Smtp:Password y Smtp:FromEmail.");
+        }
+
+        ValidarDestinatarios(correo.Destinatarios);
+        var mensaje = ConstruirMensaje(correo);
+
+        using var cliente = new MailKitSmtpClient { Timeout = 30000 };
         var seguridad = _opciones.UseStartTls
             ? SecureSocketOptions.StartTls
             : SecureSocketOptions.None;
@@ -79,7 +73,6 @@ public sealed class SmtpEmailSender : IEmailSender
             : _opciones.FromName;
 
         mensaje.From.Add(new MailboxAddress(fromName, fromEmail));
-        mensaje.To.Add(new MailboxAddress(fromName, fromEmail));
 
         foreach (var destinatario in correo.Destinatarios.Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -99,5 +92,24 @@ public sealed class SmtpEmailSender : IEmailSender
 
         mensaje.Body = builder.ToMessageBody();
         return mensaje;
+    }
+
+    private static void ValidarDestinatarios(IEnumerable<string> destinatarios)
+    {
+        foreach (var destinatario in destinatarios.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var direccion = new MailAddress(destinatario.Trim());
+                if (!string.Equals(direccion.Address, destinatario.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new FormatException();
+                }
+            }
+            catch (FormatException)
+            {
+                throw new FormatException($"La dirección de correo no es válida: '{destinatario}'.");
+            }
+        }
     }
 }

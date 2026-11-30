@@ -1,16 +1,15 @@
 @model IReadOnlyList<PlantillaResumen>
 @{ ViewData["Title"] = "Plantillas"; }
-<section class="page-section">
-	<div class="d-flex justify-content-between align-items-center mb-4">
-		<div><p class="eyebrow">VENTANA 3</p><p class="page-description">Administra el contenido HTML de tus informes automáticos.</p></div>
-		<a class="btn btn-primary" asp-action="Crear">+ Nueva plantilla</a>
+	<div class="page-heading">
+		<div><p class="eyebrow">Administración</p><h1>Plantillas</h1><p class="page-description">Administra el contenido HTML de tus informes automáticos.</p></div>
+		<a class="btn btn-primary" asp-action="Crear"><span class="button-icon">+</span> Nueva plantilla</a>
 	</div>
-	<div class="card panel-card">
-		<div class="card-body">
-			@if (TempData["Exito"] is string exito) { <div class="alert alert-success" role="alert">@exito</div> }
-			@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
-			<div class="search-row mb-3"><input id="buscadorPlantillas" class="form-control" placeholder="Buscar por nombre o descripción..." autocomplete="off" /></div>
-			<div class="table-responsive"><table class="table align-middle" id="tablaPlantillas">
+	<div class="content-panel">
+		<div class="panel-header">
+			<div><h2>Plantillas registradas</h2><span class="muted-text">@Model.Count registros</span></div>
+			<div class="table-search"><label class="visually-hidden" for="buscadorPlantillas">Buscar plantillas</label><span class="search-icon" aria-hidden="true">⌕</span><input id="buscadorPlantillas" class="search-input" type="search" placeholder="Buscar plantilla" autocomplete="off" /><button class="search-clear" type="button" aria-label="Limpiar búsqueda" hidden>×</button></div>
+		</div>
+		<div class="table-responsive"><table class="table data-table align-middle" id="tablaPlantillas">
 				<thead><tr><th>Nombre</th><th>Descripción</th><th>Modificada</th><th>Versión</th><th class="text-end">Acciones</th></tr></thead>
 				<tbody>
 				@foreach (var plantilla in Model)
@@ -18,13 +17,11 @@
 					<tr data-search="@((plantilla.Nombre + " " + plantilla.Descripcion).ToLowerInvariant())">
 						<td><strong>@plantilla.Nombre</strong></td><td class="text-muted">@plantilla.Descripcion</td>
 						<td>@plantilla.ActualizadoEn.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td><td><span class="version-badge">v@plantilla.Version</span></td>
-						<td class="text-end actions"><a asp-action="Editar" asp-route-id="@plantilla.Id">Editar</a><a asp-action="Historial" asp-route-id="@plantilla.Id">Historial</a><form asp-action="Eliminar" asp-route-id="@plantilla.Id" method="post" class="delete-form" data-nombre="@plantilla.Nombre"><button type="submit" class="btn-delete">Eliminar</button></form></td>
+						<td class="text-end"><div class="actions-cell"><a class="btn btn-sm btn-outline-secondary" asp-action="Editar" asp-route-id="@plantilla.Id">Editar</a><a class="btn btn-sm btn-outline-secondary" asp-action="Historial" asp-route-id="@plantilla.Id">Historial</a><form asp-action="Eliminar" asp-route-id="@plantilla.Id" method="post" class="delete-form" data-nombre="@plantilla.Nombre"><button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button></form></div></td>
 					</tr>
 				}
 				</tbody>
 			</table></div>
 			@if (Model.Count == 0) { <div class="empty-state">No hay plantillas creadas.</div> }
 		</div>
-	</div>
-</section>
-@section Scripts { <script>document.getElementById('buscadorPlantillas').addEventListener('input', function () { const q = this.value.toLowerCase(); document.querySelectorAll('#tablaPlantillas tbody tr').forEach(r => r.hidden = !r.dataset.search.includes(q)); });document.querySelectorAll('.delete-form').forEach(f => f.addEventListener('submit', function (e) { if (!window.confirm('¿Quieres eliminar la plantilla "' + this.dataset.nombre + '"? También se eliminará su historial de versiones.')) e.preventDefault(); }));</script> }
+@section Scripts { <script>const buscador = document.getElementById('buscadorPlantillas'); const filas = document.querySelectorAll('#tablaPlantillas tbody tr'); const limpiar = document.querySelector('.search-clear'); buscador.addEventListener('input', function () { const q = this.value.toLowerCase(); filas.forEach(r => r.hidden = !r.dataset.search.includes(q)); limpiar.hidden = !q; }); limpiar.addEventListener('click', function () { buscador.value = ''; buscador.dispatchEvent(new Event('input')); buscador.focus(); }); document.querySelectorAll('.delete-form').forEach(f => f.addEventListener('submit', function (e) { if (!window.confirm('¿Quieres eliminar la plantilla "' + this.dataset.nombre + '"? También se eliminará su historial de versiones.')) e.preventDefault(); }));</script> }

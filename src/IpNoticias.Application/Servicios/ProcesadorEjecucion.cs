@@ -1,4 +1,5 @@
 using System.Text;
+using System.Net.Mail;
 using IpNoticias.Application.Abstractions;
 using IpNoticias.Application.Exceptions;
 using IpNoticias.Application.Models;
@@ -99,6 +100,8 @@ public sealed class ProcesadorEjecucion
                         "El grupo de contacto del informe no tiene destinatarios activos. Agregue al menos uno y reintente.");
                 }
 
+                ValidarDestinatarios(destinatariosActivos.Select(d => d.Email));
+
                 if (!TieneDocumentosValidos(ejecucion))
                 {
                     var menciones = await _menciones.ObtenerPorEmpresaYPeriodoAsync(
@@ -176,6 +179,8 @@ public sealed class ProcesadorEjecucion
                 {
                     throw new InvalidOperationException("La ejecución no tiene destinatarios registrados.");
                 }
+
+                ValidarDestinatarios(destinatarios.Select(d => d.Email));
 
                 if (string.IsNullOrWhiteSpace(ejecucion.PdfPath) ||
                     string.IsNullOrWhiteSpace(ejecucion.ExcelPath) ||
@@ -273,5 +278,30 @@ public sealed class ProcesadorEjecucion
                && _storage.Existe(ejecucion.HtmlPath)
                && _storage.Existe(ejecucion.PdfPath!)
                && _storage.Existe(ejecucion.ExcelPath!);
+    }
+
+    private static void ValidarDestinatarios(IEnumerable<string> correos)
+    {
+        foreach (var correo in correos)
+        {
+            if (string.IsNullOrWhiteSpace(correo))
+            {
+                throw new InvalidOperationException("El grupo de contacto contiene una dirección de correo vacía.");
+            }
+
+            try
+            {
+                var direccion = new MailAddress(correo.Trim());
+                if (!string.Equals(direccion.Address, correo.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new FormatException();
+                }
+            }
+            catch (FormatException)
+            {
+                throw new InvalidOperationException(
+                    $"El grupo de contacto contiene una dirección de correo no válida: '{correo}'.");
+            }
+        }
     }
 }

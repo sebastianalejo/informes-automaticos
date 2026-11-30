@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IInformeRepository, InformeRepository>();
         services.AddScoped<IProgramacionRepository, ProgramacionRepository>();
         services.AddScoped<IEjecucionRepository, EjecucionRepository>();
+        services.AddScoped<IDashboardRepository, DashboardRepository>();
         services.AddScoped<IMencionRepository, MencionRepository>();
 
         services.AddSingleton<IFileStorage, LocalFileStorage>();
