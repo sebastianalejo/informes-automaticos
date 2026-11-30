@@ -143,6 +143,7 @@ public sealed class ServicioInformes
         string? nombre,
         string html,
         bool actualizarInformes,
+        string? descripcion = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(html))
@@ -154,17 +155,20 @@ public sealed class ServicioInformes
             ?? throw new EntidadNoEncontradaException("plantilla", plantillaBaseId);
 
         var nombreFinal = string.IsNullOrWhiteSpace(nombre) ? plantillaBase.Nombre : nombre.Trim();
-        var version = await _plantillas.ObtenerSiguienteVersionAsync(nombreFinal, cancellationToken);
+        var version = await _plantillas.ObtenerSiguienteVersionAsync(plantillaBase.ClavePlantilla, cancellationToken);
         var ahora = _clock.UtcNow;
 
         var nueva = new Plantilla
         {
             Id = Guid.NewGuid(),
+            ClavePlantilla = plantillaBase.ClavePlantilla,
             Nombre = nombreFinal,
+            Descripcion = descripcion ?? plantillaBase.Descripcion,
             Version = version,
             Html = html,
             Activa = true,
-            CreadoEn = ahora
+            CreadoEn = ahora,
+            ActualizadoEn = ahora
         };
 
         await _plantillas.CrearAsync(nueva, cancellationToken);
@@ -187,6 +191,70 @@ public sealed class ServicioInformes
         }
 
         return nueva.Id;
+    }
+
+    public async Task<Guid> CrearPlantillaAsync(
+        string nombre,
+        string descripcion,
+        string html,
+        CancellationToken cancellationToken = default)
+    {
+        nombre = ValidarNombrePlantilla(nombre);
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            throw new ArgumentException("La plantilla HTML no puede estar vacía.", nameof(html));
+        }
+
+        var ahora = _clock.UtcNow;
+        var id = Guid.NewGuid();
+        await _plantillas.CrearAsync(new Plantilla
+        {
+            Id = id,
+            ClavePlantilla = id,
+            Nombre = nombre,
+            Descripcion = descripcion?.Trim() ?? string.Empty,
+            Version = 1,
+            Html = html,
+            Activa = true,
+            CreadoEn = ahora,
+            ActualizadoEn = ahora
+        }, cancellationToken);
+        return id;
+    }
+
+    public async Task<Guid> ActualizarPlantillaAsync(
+        Guid id,
+        string nombre,
+        string descripcion,
+        string html,
+        CancellationToken cancellationToken = default)
+    {
+        var actual = await _plantillas.ObtenerPorIdAsync(id, cancellationToken)
+            ?? throw new EntidadNoEncontradaException("plantilla", id);
+        nombre = ValidarNombrePlantilla(nombre);
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            throw new ArgumentException("La plantilla HTML no puede estar vacía.", nameof(html));
+        }
+
+        if (string.Equals(actual.Html, html, StringComparison.Ordinal))
+        {
+            actual.Nombre = nombre;
+            actual.Descripcion = descripcion?.Trim() ?? string.Empty;
+            actual.ActualizadoEn = _clock.UtcNow;
+            await _plantillas.ActualizarMetadatosAsync(actual, cancellationToken);
+            return actual.Id;
+        }
+
+        return await CrearVersionPlantillaAsync(id, nombre, html, true, descripcion, cancellationToken);
+    }
+
+    public async Task EliminarPlantillaAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var plantilla = await _plantillas.ObtenerPorIdAsync(id, cancellationToken)
+            ?? throw new EntidadNoEncontradaException("plantilla", id);
+
+        await _plantillas.EliminarAsync(plantilla.ClavePlantilla, cancellationToken);
     }
 
     private async Task GuardarProgramacionAsync(
@@ -256,6 +324,17 @@ public sealed class ServicioInformes
         if (nombre.Length == 0)
         {
             throw new ArgumentException("El nombre del informe es obligatorio.", nameof(nombre));
+        }
+
+        return nombre;
+    }
+
+    private static string ValidarNombrePlantilla(string nombre)
+    {
+        nombre = (nombre ?? string.Empty).Trim();
+        if (nombre.Length == 0 || nombre.Length > 150)
+        {
+            throw new ArgumentException("El nombre de la plantilla es obligatorio y debe tener hasta 150 caracteres.", nameof(nombre));
         }
 
         return nombre;

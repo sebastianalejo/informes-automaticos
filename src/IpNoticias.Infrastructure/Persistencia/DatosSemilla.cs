@@ -150,8 +150,9 @@ internal static class DatosSemilla
         var html = LeerPlantilla();
         await connection.ExecuteAsync(
             """
-            INSERT INTO CO_MA_PLANTILLA (Id, Nombre, Version, Html, Activa, CreadoEn)
-            VALUES (@Id, 'Informe de monitoreo', 1, @Html, 1, @Ahora);
+            INSERT INTO CO_MA_PLANTILLA
+                (Id, ClavePlantilla, Nombre, Descripcion, Version, Html, Activa, CreadoEn, ActualizadoEn)
+            VALUES (@Id, @Id, 'Informe de monitoreo', 'Plantilla inicial de informes de monitoreo', 1, @Html, 1, @Ahora, @Ahora);
             """,
             new
             {
