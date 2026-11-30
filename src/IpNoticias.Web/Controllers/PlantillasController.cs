@@ -1,21 +1,36 @@
-using System.Net.Http.Json;
 using IpNoticias.Web.Models;
+using IpNoticias.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace IpNoticias.Web.Controllers;
 
 public sealed class PlantillasController : Controller
 {
-    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IApiClient _apiClient;
+    private readonly ILogger<PlantillasController> _logger;
 
-    public PlantillasController(IHttpClientFactory httpClientFactory) => _httpClientFactory = httpClientFactory;
+    public PlantillasController(IApiClient apiClient, ILogger<PlantillasController> logger)
+    {
+        _apiClient = apiClient;
+        _logger = logger;
+    }
 
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var client = _httpClientFactory.CreateClient("Api");
-        var plantillas = await client.GetFromJsonAsync<List<PlantillaResumen>>("/api/plantillas/", cancellationToken) ?? [];
-        return View(plantillas);
+        try
+        {
+            var plantillas = await _apiClient.ObtenerPlantillasAsync(cancellationToken);
+            return View(plantillas.Select(MapResumen).ToList());
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(exception, "No se pudo cargar el listado de plantillas.");
+            TempData["ErrorMessage"] = exception is ApiException apiException
+                ? apiException.Message
+                : "No fue posible conectar con la API para consultar las plantillas.";
+            return View(Array.Empty<PlantillaResumen>());
+        }
     }
 
     [HttpGet]
@@ -27,18 +42,32 @@ public sealed class PlantillasController : Controller
     [HttpGet]
     public async Task<IActionResult> Editar(Guid id, CancellationToken cancellationToken)
     {
-        var client = _httpClientFactory.CreateClient("Api");
-        var plantilla = await client.GetFromJsonAsync<PlantillaDetalle>($"/api/plantillas/{id}", cancellationToken);
-        if (plantilla is null)
-            return NotFound();
-
-        return View(new PlantillaFormModel
+        try
         {
-            Id = plantilla.Id,
-            Nombre = plantilla.Nombre,
-            Descripcion = plantilla.Descripcion,
-            Html = plantilla.Html
-        });
+            var plantilla = await _apiClient.ObtenerPlantillaAsync(id, cancellationToken);
+            if (plantilla is null)
+                return NotFound();
+
+            return View(new PlantillaFormModel
+            {
+                Id = plantilla.Id,
+                Nombre = plantilla.Nombre,
+                Descripcion = plantilla.Descripcion,
+                Html = plantilla.Html
+            });
+        }
+        catch (ApiException exception) when (exception.StatusCode == StatusCodes.Status404NotFound)
+        {
+            return NotFound();
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(exception, "No se pudo cargar la plantilla {PlantillaId}.", id);
+            TempData["ErrorMessage"] = exception is ApiException apiException
+                ? apiException.Message
+                : "No fue posible conectar con la API para consultar la plantilla.";
+            return RedirectToAction(nameof(Index));
+        }
     }
 
     [HttpPost]
@@ -48,34 +77,29 @@ public sealed class PlantillasController : Controller
         if (!ModelState.IsValid)
             return View("Editar", model);
 
-        var client = _httpClientFactory.CreateClient("Api");
-        HttpResponseMessage response;
-        if (model.EsNueva)
+        try
         {
-            response = await client.PostAsJsonAsync("/api/plantillas/", new
+            if (model.EsNueva)
             {
-                nombre = model.Nombre,
-                descripcion = model.Descripcion,
-                html = model.Html
-            }, cancellationToken);
-        }
-        else
-        {
-            response = await client.PutAsJsonAsync($"/api/plantillas/{model.Id}", new
+                await _apiClient.CrearPlantillaAsync(new CrearPlantillaDto(
+                    model.Nombre, model.Descripcion, model.Html), cancellationToken);
+            }
+            else
             {
-                nombre = model.Nombre,
-                descripcion = model.Descripcion,
-                html = model.Html
-            }, cancellationToken);
-        }
+                await _apiClient.ActualizarPlantillaAsync(model.Id!.Value, new ActualizarPlantillaDto(
+                    model.Nombre, model.Descripcion, model.Html), cancellationToken);
+            }
 
-        if (!response.IsSuccessStatusCode)
+            return RedirectToAction(nameof(Index));
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
         {
-            ModelState.AddModelError(string.Empty, "No se pudo guardar la plantilla.");
+            _logger.LogWarning(exception, "No se pudo guardar la plantilla {PlantillaId}.", model.Id);
+            ModelState.AddModelError(string.Empty, exception is ApiException apiException
+                ? apiException.Message
+                : "No fue posible conectar con la API para guardar la plantilla.");
             return View("Editar", model);
         }
-
-        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
@@ -84,23 +108,15 @@ public sealed class PlantillasController : Controller
     {
         try
         {
-            var client = _httpClientFactory.CreateClient("Api");
-            using var response = await client.DeleteAsync($"/api/plantillas/{id}", cancellationToken);
-
-            if (response.IsSuccessStatusCode)
-            {
-                TempData["Exito"] = "La plantilla y su historial de versiones se eliminaron correctamente.";
-            }
-            else
-            {
-                var problema = await response.Content.ReadFromJsonAsync<ProblemaApi>(cancellationToken: cancellationToken);
-                TempData["Error"] = problema?.Detail
-                    ?? "No se pudo eliminar la plantilla. Comprueba sus dependencias e inténtalo de nuevo.";
-            }
+            await _apiClient.EliminarPlantillaAsync(id, cancellationToken);
+            TempData["SuccessMessage"] = "La plantilla y su historial de versiones se eliminaron correctamente.";
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
         {
-            TempData["Error"] = "No se pudo conectar con la API para eliminar la plantilla.";
+            _logger.LogWarning(exception, "No se pudo eliminar la plantilla {PlantillaId}.", id);
+            TempData["ErrorMessage"] = exception is ApiException apiException
+                ? apiException.Message
+                : "No fue posible conectar con la API para eliminar la plantilla.";
         }
 
         return RedirectToAction(nameof(Index));
@@ -109,18 +125,49 @@ public sealed class PlantillasController : Controller
     [HttpGet]
     public async Task<IActionResult> Historial(Guid id, CancellationToken cancellationToken)
     {
-        var client = _httpClientFactory.CreateClient("Api");
-        var plantilla = await client.GetFromJsonAsync<PlantillaDetalle>($"/api/plantillas/{id}", cancellationToken);
-        if (plantilla is null)
-            return NotFound();
+        try
+        {
+            var plantilla = await _apiClient.ObtenerPlantillaAsync(id, cancellationToken);
+            if (plantilla is null)
+                return NotFound();
 
-        var versiones = await client.GetFromJsonAsync<List<PlantillaDetalle>>(
-            $"/api/plantillas/{id}/versiones", cancellationToken) ?? [];
-        return View((plantilla, versiones));
+            var versiones = await _apiClient.ObtenerVersionesPlantillaAsync(id, cancellationToken);
+            return View((MapDetalle(plantilla), versiones.Select(MapDetalle).ToList()));
+        }
+        catch (ApiException exception) when (exception.StatusCode == StatusCodes.Status404NotFound)
+        {
+            return NotFound();
+        }
+        catch (Exception exception) when (exception is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(exception, "No se pudo cargar el historial de la plantilla {PlantillaId}.", id);
+            TempData["ErrorMessage"] = exception is ApiException apiException
+                ? apiException.Message
+                : "No fue posible conectar con la API para consultar el historial.";
+            return RedirectToAction(nameof(Index));
+        }
     }
 
     [HttpGet]
     public IActionResult Error() => View("Error");
 
-    private sealed record ProblemaApi(string? Detail);
+    private static PlantillaResumen MapResumen(PlantillaDto plantilla) => new(
+        plantilla.Id,
+        plantilla.Nombre,
+        plantilla.Descripcion,
+        plantilla.Version,
+        plantilla.Activa,
+        plantilla.CreadoEn,
+        plantilla.ActualizadoEn);
+
+    private static PlantillaDetalle MapDetalle(PlantillaDetalleDto plantilla) => new(
+        plantilla.Id,
+        plantilla.ClavePlantilla,
+        plantilla.Nombre,
+        plantilla.Descripcion,
+        plantilla.Version,
+        plantilla.Html,
+        plantilla.Activa,
+        plantilla.CreadoEn,
+        plantilla.ActualizadoEn);
 }

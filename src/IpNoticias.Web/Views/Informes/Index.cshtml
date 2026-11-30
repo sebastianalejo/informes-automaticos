@@ -1,0 +1,21 @@
+@model InformeListadoViewModel
+@{ ViewData["Title"] = "Informes"; }
+<div class="page-heading">
+	<div><p class="eyebrow">Automatización</p><h1>Informes</h1><p class="page-description">Configura los informes, sus relaciones y la programación de envío.</p></div>
+	<a class="btn btn-primary" asp-action="Crear"><span class="button-icon">+</span> Nuevo informe</a>
+</div>
+@if (Model.Informes.Count == 0)
+{
+	<div class="empty-state"><div class="empty-state-icon">I</div><h2>No hay informes configurados</h2><p>Crea un informe para asociar una empresa, grupo y plantilla.</p><a class="btn btn-primary" asp-action="Crear">Crear informe</a></div>
+}
+else
+{
+	<div class="content-panel"><div class="panel-header"><div><h2>Informes configurados</h2><span class="muted-text">@Model.Informes.Count registros</span></div><div class="table-search" data-live-search><label class="visually-hidden" for="informe-search">Buscar informes</label><span class="search-icon" aria-hidden="true">⌕</span><input id="informe-search" class="search-input" type="search" placeholder="Buscar informe" autocomplete="off" data-search-input data-search-target="#informes-table" /><button class="search-clear" type="button" aria-label="Limpiar búsqueda" data-search-clear hidden>×</button></div></div>
+		<div class="table-responsive"><table id="informes-table" class="table data-table align-middle"><thead><tr><th>Informe</th><th>Relaciones</th><th>Periodicidad</th><th>Estado</th><th>Próxima ejecución</th><th class="text-end">Acciones</th></tr></thead><tbody>
+		@foreach (var informe in Model.Informes)
+		{
+			<tr data-search-row data-search-text="@informe.Nombre @informe.Empresa @informe.Grupo @informe.Plantilla"><td><a class="record-link" asp-action="Detalles" asp-route-id="@informe.Id">@informe.Nombre</a><small class="d-block muted-text">@informe.Id</small></td><td><span class="d-block">@informe.Empresa</span><small class="muted-text">@informe.Grupo · @informe.Plantilla</small></td><td>@informe.Periodicidad</td><td><span class="status-pill @(informe.Activo ? "status-active" : "status-inactive")">@(informe.Activo ? "Activo" : "Inactivo")</span></td><td>@(informe.ProximaEjecucionUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Sin programar")</td><td class="text-end actions-cell"><a class="btn btn-sm btn-outline-secondary" asp-action="Detalles" asp-route-id="@informe.Id">Ver detalle</a><a class="btn btn-sm btn-outline-secondary" asp-action="Editar" asp-route-id="@informe.Id">Editar</a></td></tr>
+		}
+		</tbody></table><div class="search-empty" data-search-empty hidden>No se encontraron resultados.</div></div>
+	</div>
+}
