@@ -10,6 +10,8 @@ using IpNoticias.Infrastructure.Persistencia;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Configuration.AddUserSecrets<Program>(optional: true);
+
 builder.Services.AgregarInfraestructura(builder.Configuration);
 builder.Services.AgregarAplicacion();
 

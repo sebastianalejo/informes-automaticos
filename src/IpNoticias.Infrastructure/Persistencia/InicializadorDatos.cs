@@ -38,6 +38,7 @@ public sealed class InicializadorDatos
 
         await using var connection = await _factory.AbrirAsync(cancellationToken);
         await connection.ExecuteAsync(LeerSchema());
+        await ActualizarEsquemaPlantillasAsync(connection);
 
         _logger.LogInformation("Base de datos SQLite: {Ruta}", _rutas.DatabasePath);
         _logger.LogInformation("Almacenamiento de informes: {Ruta}", _rutas.StorageRoot);
@@ -114,5 +115,33 @@ public sealed class InicializadorDatos
             ?? throw new InvalidOperationException($"No se encontró el recurso embebido '{RecursoSchema}'.");
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
+    }
+
+    private static async Task ActualizarEsquemaPlantillasAsync(Microsoft.Data.Sqlite.SqliteConnection connection)
+    {
+        var columnas = (await connection.QueryAsync<ColumnaSchema>("PRAGMA table_info(CO_MA_PLANTILLA);"))
+            .Select(c => c.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (!columnas.Contains("ClavePlantilla"))
+            await connection.ExecuteAsync("ALTER TABLE CO_MA_PLANTILLA ADD COLUMN ClavePlantilla TEXT;");
+        if (!columnas.Contains("Descripcion"))
+            await connection.ExecuteAsync("ALTER TABLE CO_MA_PLANTILLA ADD COLUMN Descripcion TEXT NOT NULL DEFAULT '';");
+        if (!columnas.Contains("ActualizadoEn"))
+            await connection.ExecuteAsync("ALTER TABLE CO_MA_PLANTILLA ADD COLUMN ActualizadoEn TEXT;");
+
+        await connection.ExecuteAsync("""
+            UPDATE CO_MA_PLANTILLA
+            SET ClavePlantilla = COALESCE(ClavePlantilla, Id),
+                ActualizadoEn = COALESCE(ActualizadoEn, CreadoEn),
+                Descripcion = COALESCE(Descripcion, '');
+            """);
+        await connection.ExecuteAsync(
+            "CREATE INDEX IF NOT EXISTS IX_PLANTILLA_CLAVE ON CO_MA_PLANTILLA (ClavePlantilla, Version);");
+    }
+
+    private sealed class ColumnaSchema
+    {
+        public string Name { get; set; } = string.Empty;
     }
 }

@@ -1,0 +1,27 @@
+@model EjecucionDetalleViewModel
+@{ ViewData["Title"] = "Detalle de ejecución"; var ejecucion = Model.Detalle.Ejecucion; var estado = ejecucion.Estado; var puedeAprobar = estado == "PendienteRevision"; var puedeReintentar = estado is "Error" or "Cancelado" or "EnCola"; var puedeRegenerar = estado is "Error" or "Cancelado" or "PendienteRevision"; var puedeCancelar = estado is "Programado" or "EnCola" or "GenerandoPdf" or "PendienteRevision" or "PendienteEnvio" or "Error"; }
+<div class="breadcrumb-line"><a asp-action="Index">Ejecuciones</a><span>/</span><span>@ejecucion.Id</span></div><div class="page-heading"><div><p class="eyebrow">Ejecución</p><h1>@ejecucion.Informe</h1><p class="page-description">Detalle del estado, periodo, errores y destinatarios.</p></div><a class="btn btn-light" asp-controller="Informes" asp-action="Detalles" asp-route-id="@ejecucion.InformeId">Ver informe</a></div>
+<div class="detail-strip"><div><span class="detail-label">Estado</span><span class="status-pill status-active">@ejecucion.Estado</span></div><div><span class="detail-label">Origen</span><strong>@ejecucion.Origen</strong></div><div><span class="detail-label">Intentos</span><strong>@ejecucion.Intentos / @ejecucion.MaxIntentos</strong></div><div><span class="detail-label">Empresa</span><strong>@ejecucion.Empresa</strong></div></div>
+<div class="row g-4"><div class="col-lg-7"><div class="content-panel"><div class="panel-header"><h2>Información de ejecución</h2></div><div class="p-4"><dl class="row mb-0"><dt class="col-sm-5">Periodo desde</dt><dd class="col-sm-7">@ejecucion.PeriodoDesde.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd><dt class="col-sm-5">Periodo hasta</dt><dd class="col-sm-7">@ejecucion.PeriodoHasta.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd><dt class="col-sm-5">Creada</dt><dd class="col-sm-7">@ejecucion.CreadoEn.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd><dt class="col-sm-5">Enviada</dt><dd class="col-sm-7">@(ejecucion.EnviadoEn?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Pendiente")</dd><dt class="col-sm-5">Último error</dt><dd class="col-sm-7">@(ejecucion.UltimoError ?? "Sin errores registrados")</dd></dl></div></div></div><div class="col-lg-5"><div class="content-panel"><div class="panel-header"><h2>Documentos</h2></div><div class="p-4">@if (ejecucion.TieneDocumentos) { <div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-secondary" asp-action="DescargarPdf" asp-route-id="@ejecucion.Id">PDF</a><a class="btn btn-sm btn-outline-secondary" asp-action="DescargarExcel" asp-route-id="@ejecucion.Id">Excel</a><a class="btn btn-sm btn-outline-secondary" asp-action="DescargarHtml" asp-route-id="@ejecucion.Id">HTML</a></div> } else { <p class="form-hint mb-0">Todavía no hay documentos generados.</p> }</div></div></div></div>
+@if (puedeAprobar || puedeReintentar || puedeRegenerar || puedeCancelar)
+{
+	<div class="content-panel mt-4"><div class="panel-header"><h2>Acciones</h2><span class="muted-text">Operaciones disponibles para el estado actual</span></div><div class="p-4 d-flex gap-2 flex-wrap">
+		@if (puedeAprobar)
+		{
+			<form asp-action="Aprobar" method="post"><input type="hidden" name="id" value="@ejecucion.Id" /><button type="submit" class="btn btn-primary" onclick="return confirm('La ejecución pasará a pendiente de envío. ¿Deseas aprobarla?');">Aprobar y encolar envío</button></form>
+		}
+		@if (puedeReintentar)
+		{
+			<form asp-action="Reintentar" method="post"><input type="hidden" name="id" value="@ejecucion.Id" /><button type="submit" class="btn btn-outline-primary" onclick="return confirm('La ejecución se reencolará y se reiniciará el contador de intentos. ¿Deseas continuar?');">Reintentar</button></form>
+		}
+		@if (puedeRegenerar)
+		{
+			<form asp-action="Regenerar" method="post"><input type="hidden" name="id" value="@ejecucion.Id" /><button type="submit" class="btn btn-outline-primary" onclick="return confirm('Se descartarán los documentos actuales y se volverán a generar. ¿Deseas continuar?');">Regenerar documentos</button></form>
+		}
+		@if (puedeCancelar)
+		{
+			<form asp-action="Cancelar" method="post"><input type="hidden" name="id" value="@ejecucion.Id" /><button type="submit" class="btn btn-outline-danger" onclick="return confirm('La ejecución se cancelará y no continuará su procesamiento. ¿Deseas continuar?');">Cancelar</button></form>
+		}
+	</div></div>
+}
+<div class="content-panel mt-4"><div class="panel-header"><h2>Destinatarios (@Model.Detalle.Destinatarios.Count)</h2></div>@if (Model.Detalle.Destinatarios.Count == 0) { <div class="panel-empty"><p>No hay destinatarios asociados a esta ejecución.</p></div> } else { <div class="table-responsive"><table class="table data-table align-middle"><thead><tr><th>Destinatario</th><th>Correo</th><th>Estado</th><th>Error</th></tr></thead><tbody>@foreach (var destinatario in Model.Detalle.Destinatarios) { <tr><td>@destinatario.Nombre</td><td>@destinatario.Email</td><td>@(destinatario.Enviado ? "Enviado" : "Pendiente")</td><td>@(destinatario.Error ?? "—")</td></tr> }</tbody></table></div> }</div>

@@ -6,15 +6,19 @@ public sealed record GrupoResponse(Guid Id, Guid EmpresaId, string Nombre, bool 
 
 public sealed record DestinatarioResponse(Guid Id, Guid GrupoId, string Nombre, string Email, bool Activo);
 
-public sealed record PlantillaResponse(Guid Id, string Nombre, int Version, bool Activa, DateTime CreadoEn);
+public sealed record PlantillaResponse(
+    Guid Id, string Nombre, string Descripcion, int Version, bool Activa, DateTime CreadoEn, DateTime ActualizadoEn);
 
 public sealed record PlantillaDetalleResponse(
     Guid Id,
+    Guid ClavePlantilla,
     string Nombre,
+    string Descripcion,
     int Version,
     string Html,
     bool Activa,
-    DateTime CreadoEn);
+    DateTime CreadoEn,
+    DateTime ActualizadoEn);
 
 public sealed record ProgramacionResponse(
     string Hora,

@@ -1,0 +1,58 @@
+@model InformeFormViewModel
+@{ ViewData["Title"] = Model.EsNuevo ? "Nuevo informe" : "Editar informe"; }
+<section class="page-section"><form asp-action="Guardar" method="post"><input asp-for="Id" type="hidden" /><div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+	<div class="page-heading"><div><p class="eyebrow">INFORMES</p><h1>@ViewData["Title"]</h1><p class="page-description">Relaciona el informe con los datos maestros y define su calendario.</p></div><div><a asp-action="Index" class="btn btn-light me-2">Cancelar</a><button type="submit" class="btn btn-primary">Guardar informe</button></div></div>
+	<div class="form-panel"><label asp-for="Nombre" class="form-label"></label><input asp-for="Nombre" class="form-control" /><span asp-validation-for="Nombre" class="text-danger"></span>
+		<label asp-for="EmpresaId" class="form-label mt-3">Empresa</label><select asp-for="EmpresaId" class="form-control" id="empresa-select"><option value="">Selecciona una empresa</option>@foreach (var empresa in Model.Empresas) { <option value="@empresa.Id">@empresa.Nombre</option> }</select><span asp-validation-for="EmpresaId" class="text-danger"></span>
+		<label asp-for="GrupoId" class="form-label mt-3">Grupo de destinatarios</label><select asp-for="GrupoId" class="form-control" id="grupo-select"><option value="">Selecciona un grupo</option>@foreach (var grupo in Model.Grupos) { <option value="@grupo.Id">@grupo.Nombre</option> }</select><span asp-validation-for="GrupoId" class="text-danger"></span>
+		<label asp-for="PlantillaId" class="form-label mt-3">Plantilla</label><select asp-for="PlantillaId" class="form-control"><option value="">Selecciona una plantilla</option>@foreach (var plantilla in Model.Plantillas) { <option value="@plantilla.Id">@plantilla.Nombre · v@plantilla.Version</option> }</select><span asp-validation-for="PlantillaId" class="text-danger"></span>
+		<label asp-for="Periodicidad" class="form-label mt-3">Periodicidad</label><select asp-for="Periodicidad" class="form-control"><option value="Diario">Diario</option><option value="Mensual">Mensual</option></select><span asp-validation-for="Periodicidad" class="text-danger"></span>
+		<div class="form-check mt-3"><input asp-for="RequiereRevision" class="form-check-input" /><label asp-for="RequiereRevision" class="form-check-label">Requiere revisión antes del envío</label></div><div class="form-check mt-2"><input asp-for="Activo" class="form-check-input" /><label asp-for="Activo" class="form-check-label">Informe activo</label></div>
+		<h2 class="mt-4">Programación</h2><p class="form-hint">Si indicas una hora, la API creará o actualizará la programación del informe.</p><label asp-for="Hora" class="form-label mt-2">Hora local</label><input asp-for="Hora" type="time" class="form-control" /><span asp-validation-for="Hora" class="text-danger"></span><label asp-for="DiaDelMes" class="form-label mt-3">Día del mes (solo mensual)</label><input asp-for="DiaDelMes" type="number" min="1" max="31" class="form-control" /><span asp-validation-for="DiaDelMes" class="text-danger"></span>
+	</div>
+</form></section>
+@section Scripts {
+	<partial name="_ValidationScriptsPartial" />
+	<script>
+		const empresaSelect = document.getElementById("empresa-select");
+		const grupoSelect = document.getElementById("grupo-select");
+		const gruposUrl = "@Url.Action("ObtenerGrupos", "Informes")";
+
+		empresaSelect?.addEventListener("change", async function () {
+			const empresaId = empresaSelect.value;
+			const grupoSeleccionado = grupoSelect.value;
+
+			grupoSelect.replaceChildren(new Option("Cargando grupos...", ""));
+			grupoSelect.disabled = true;
+
+			if (!empresaId) {
+				grupoSelect.replaceChildren(new Option("Selecciona un grupo", ""));
+				grupoSelect.disabled = false;
+				return;
+			}
+
+			try {
+				const response = await fetch(`${gruposUrl}?empresaId=${encodeURIComponent(empresaId)}`, {
+					headers: { "Accept": "application/json" }
+				});
+
+				if (!response.ok) {
+					throw new Error(`HTTP ${response.status}`);
+				}
+
+				const grupos = await response.json();
+				grupoSelect.replaceChildren(new Option("Selecciona un grupo", ""));
+				grupos.forEach(grupo => grupoSelect.add(new Option(grupo.nombre, grupo.id)));
+
+				if ([...grupoSelect.options].some(option => option.value === grupoSeleccionado)) {
+					grupoSelect.value = grupoSeleccionado;
+				}
+			} catch (error) {
+				console.error("No se pudieron cargar los grupos de la empresa.", error);
+				grupoSelect.replaceChildren(new Option("No se pudieron cargar los grupos", ""));
+			} finally {
+				grupoSelect.disabled = false;
+			}
+		});
+	</script>
+}

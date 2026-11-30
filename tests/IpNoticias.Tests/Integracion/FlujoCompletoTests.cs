@@ -160,6 +160,21 @@ public sealed class FlujoCompletoTests
             conFallo.Totales.Enviados.Should().Be(2);
             conFallo.Totales.Fallidos.Should().Be(1);
             conFallo.Listado.Should().ContainSingle(e => e.Id == fallida.Id);
+
+            var otroInforme = informes.Single(i => !i.RequiereRevision && i.Id != diario.Id);
+            email.Error = new InvalidOperationException("Fallo SMTP controlado");
+            var ejecucionFallidaId = await ejecuciones.EjecutarAhoraAsync(otroInforme.Id, null, null);
+            var resultadoFallido = await procesador.ProcesarAsync(ejecucionFallidaId);
+
+            resultadoFallido.Resultado.Should().Be(ResultadoProcesamiento.Fallo);
+            var destinatariosFallidos = await repositorioEjecuciones
+                .ObtenerDestinatariosAsync(ejecucionFallidaId);
+            destinatariosFallidos.Should().NotBeEmpty();
+            destinatariosFallidos.Should().OnlyContain(d => !d.Enviado && d.EnviadoEn == null);
+
+            var ejecucionFallida = await repositorioEjecuciones.ObtenerPorIdAsync(ejecucionFallidaId);
+            ejecucionFallida!.Estado.Should().Be(EstadoEjecucion.EnCola);
+            ejecucionFallida.EnviadoEn.Should().BeNull();
         }
         finally
         {
@@ -202,8 +217,15 @@ public sealed class FlujoCompletoTests
     {
         public List<CorreoSalida> Correos { get; } = [];
 
+        public Exception? Error { get; set; }
+
         public Task EnviarAsync(CorreoSalida correo, CancellationToken cancellationToken = default)
         {
+            if (Error is not null)
+            {
+                throw Error;
+            }
+
             Correos.Add(correo);
             return Task.CompletedTask;
         }

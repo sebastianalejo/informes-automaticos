@@ -35,4 +35,9 @@ public sealed record EjecutarAhoraRequest(DateTime? Desde = null, DateTime? Hast
 public sealed record NuevaVersionPlantillaRequest(
     string? Nombre,
     string? Html,
-    bool ActualizarInformes = true);
+    bool ActualizarInformes = true,
+    string? Descripcion = null);
+
+public sealed record CrearPlantillaRequest(string? Nombre, string? Descripcion, string? Html);
+
+public sealed record ActualizarPlantillaRequest(string? Nombre, string? Descripcion, string? Html);

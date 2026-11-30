@@ -17,10 +17,12 @@ public static class Mapeador
         => new(destinatario.Id, destinatario.GrupoId, destinatario.Nombre, destinatario.Email, destinatario.Activo);
 
     public static PlantillaResponse ToResumen(Plantilla plantilla)
-        => new(plantilla.Id, plantilla.Nombre, plantilla.Version, plantilla.Activa, plantilla.CreadoEn);
+        => new(plantilla.Id, plantilla.Nombre, plantilla.Descripcion, plantilla.Version, plantilla.Activa,
+            plantilla.CreadoEn, plantilla.ActualizadoEn);
 
     public static PlantillaDetalleResponse ToDetalle(Plantilla plantilla)
-        => new(plantilla.Id, plantilla.Nombre, plantilla.Version, plantilla.Html, plantilla.Activa, plantilla.CreadoEn);
+        => new(plantilla.Id, plantilla.ClavePlantilla, plantilla.Nombre, plantilla.Descripcion, plantilla.Version,
+            plantilla.Html, plantilla.Activa, plantilla.CreadoEn, plantilla.ActualizadoEn);
 
     public static InformeResponse ToResponse(InformeResumen resumen, Programacion? programacion = null)
         => new(
