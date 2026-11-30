@@ -1,0 +1,16 @@
+@model IpNoticias.Web.Models.EmpresaDetalleViewModel
+@{
+	ViewData["Title"] = Model.Empresa.Nombre;
+}
+
+<div class="breadcrumb-line"><a asp-action="Index">Empresas</a><span>/</span><span>@Model.Empresa.Nombre</span></div>
+<div class="page-heading">
+	<div><p class="eyebrow">Empresa</p><h1>@Model.Empresa.Nombre</h1><p class="page-description">Grupos de contacto asociados a esta empresa.</p></div>
+	<a class="btn btn-primary" asp-controller="Grupos" asp-action="Create" asp-route-empresaId="@Model.Empresa.Id"><span class="button-icon">+</span> Nuevo grupo</a>
+</div>
+<div class="detail-strip"><div><span class="detail-label">Estado</span><span class="status-pill @(Model.Empresa.Activa ? "status-active" : "status-inactive")">@(Model.Empresa.Activa ? "Activa" : "Inactiva")</span></div><div><span class="detail-label">Registrada</span><strong>@Model.Empresa.CreadoEn.ToLocalTime().ToString("dd MMM yyyy")</strong></div><div><span class="detail-label">Identificador</span><strong class="id-text">@Model.Empresa.Id</strong></div></div>
+@if (TempData["SuccessMessage"] is string successMessage) { <div class="alert alert-success">@successMessage</div> }
+<div class="content-panel"><div class="panel-header"><div><h2>Grupos de contacto</h2><span class="muted-text">@Model.Grupos.Count grupos asociados</span></div>@if (Model.Grupos.Count > 0) { <div class="table-search" data-live-search><label class="visually-hidden" for="grupo-search">Buscar grupos</label><span class="search-icon" aria-hidden="true">⌕</span><input id="grupo-search" class="search-input" type="search" placeholder="Buscar grupo" autocomplete="off" data-search-input data-search-target="#grupos-table" /><button class="search-clear" type="button" aria-label="Limpiar búsqueda" data-search-clear hidden>×</button></div> }</div>
+@if (Model.Grupos.Count == 0) { <div class="panel-empty"><p>Esta empresa todavía no tiene grupos de contacto.</p><a asp-controller="Grupos" asp-action="Create" asp-route-empresaId="@Model.Empresa.Id">Crear el primer grupo</a></div> }
+else { <div class="table-responsive"><table id="grupos-table" class="table data-table align-middle"><thead><tr><th>Grupo</th><th>Estado</th><th>Registro</th><th class="text-end">Acciones</th></tr></thead><tbody>@foreach (var grupo in Model.Grupos) { <tr data-search-row data-search-text="@grupo.Nombre"><td><a class="record-link" asp-controller="Grupos" asp-action="Details" asp-route-id="@grupo.Id">@grupo.Nombre</a></td><td><span class="status-pill @(grupo.Activo ? "status-active" : "status-inactive")">@(grupo.Activo ? "Activo" : "Inactivo")</span></td><td>@grupo.CreadoEn.ToLocalTime().ToString("dd MMM yyyy")</td><td class="text-end actions-cell"><a class="btn btn-sm btn-outline-secondary" asp-controller="Grupos" asp-action="Details" asp-route-id="@grupo.Id">Ver grupo</a><a class="btn btn-sm btn-outline-danger" asp-controller="Grupos" asp-action="Delete" asp-route-id="@grupo.Id">Eliminar</a></td></tr> }</tbody></table><div class="search-empty" data-search-empty hidden>No se encontraron resultados.</div></div> }
+</div>

@@ -26,6 +26,42 @@ public static class EmpresasEndpoints
                 : Results.Ok(Mapeador.ToResponse(empresa));
         });
 
+        group.MapDelete("/{id:guid}", async (
+            Guid id,
+            IEmpresaRepository empresas,
+            IGrupoRepository grupos,
+            CancellationToken ct) =>
+        {
+            var empresa = await empresas.ObtenerPorIdAsync(id, ct);
+            if (empresa is null)
+            {
+                return Results.NotFound(new { mensaje = $"No existe la empresa {id}." });
+            }
+
+            var gruposAsociados = await grupos.ObtenerPorEmpresaAsync(id, ct);
+            if (gruposAsociados.Count > 0)
+            {
+                return Results.Conflict(new
+                {
+                    mensaje = "No se puede eliminar la empresa porque tiene grupos de contacto asociados. Gestiona primero esos grupos."
+                });
+            }
+
+            var eliminada = await empresas.EliminarAsync(id, ct);
+            if (eliminada)
+            {
+                return Results.NoContent();
+            }
+
+            var gruposTrasComprobacion = await grupos.ObtenerPorEmpresaAsync(id, ct);
+            return gruposTrasComprobacion.Count > 0
+                ? Results.Conflict(new
+                {
+                    mensaje = "No se puede eliminar la empresa porque tiene grupos de contacto asociados. Gestiona primero esos grupos."
+                })
+                : Results.NotFound(new { mensaje = $"No existe la empresa {id}." });
+        });
+
         group.MapPost("/", async (
             CrearEmpresaRequest request,
             IEmpresaRepository repositorio,

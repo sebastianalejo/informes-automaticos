@@ -60,6 +60,23 @@ public sealed class GrupoRepository : IGrupoRepository
             });
     }
 
+    public async Task<bool> EliminarAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _factory.AbrirAsync(cancellationToken);
+        var filasAfectadas = await connection.ExecuteAsync(
+            """
+            DELETE FROM CO_MA_GRUPO_CONTACTO
+            WHERE Id = @Id
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM CO_MA_DESTINATARIO
+                  WHERE GrupoId = @Id);
+            """,
+            new { Id = id.ToString("D") });
+
+        return filasAfectadas > 0;
+    }
+
     public async Task<IReadOnlyList<Destinatario>> ObtenerDestinatariosAsync(
         Guid grupoId,
         CancellationToken cancellationToken = default)

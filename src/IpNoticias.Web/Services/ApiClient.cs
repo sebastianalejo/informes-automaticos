@@ -1,0 +1,104 @@
+
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace IpNoticias.Web.Services;
+
+public sealed class ApiClient : IApiClient
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private readonly HttpClient _httpClient;
+
+    public ApiClient(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
+
+    public Task<IReadOnlyList<EmpresaDto>> ObtenerEmpresasAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<EmpresaDto>>("api/empresas", cancellationToken);
+
+    public Task<EmpresaDto?> ObtenerEmpresaAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<EmpresaDto?>($"api/empresas/{id}", cancellationToken);
+
+    public Task<EmpresaDto> CrearEmpresaAsync(CrearEmpresaDto request, CancellationToken cancellationToken = default) =>
+        PostAsync<EmpresaDto>("api/empresas", request, cancellationToken);
+
+    public async Task EliminarEmpresaAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.DeleteAsync($"api/empresas/{id}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<GrupoDto>> ObtenerGruposPorEmpresaAsync(Guid empresaId, CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<GrupoDto>>($"api/empresas/{empresaId}/grupos", cancellationToken);
+
+    public Task<GrupoDto?> ObtenerGrupoAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<GrupoDto?>($"api/grupos/{id}", cancellationToken);
+
+    public Task<GrupoDto> CrearGrupoAsync(Guid empresaId, CrearGrupoDto request, CancellationToken cancellationToken = default) =>
+        PostAsync<GrupoDto>($"api/empresas/{empresaId}/grupos", request, cancellationToken);
+
+    public async Task EliminarGrupoAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.DeleteAsync($"api/grupos/{id}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<DestinatarioDto>> ObtenerDestinatariosAsync(Guid grupoId, CancellationToken cancellationToken = default) =>
+        GetAsync<IReadOnlyList<DestinatarioDto>>($"api/grupos/{grupoId}/destinatarios", cancellationToken);
+
+    public Task<DestinatarioDto> CrearDestinatarioAsync(Guid grupoId, CrearDestinatarioDto request, CancellationToken cancellationToken = default) =>
+        PostAsync<DestinatarioDto>($"api/grupos/{grupoId}/destinatarios", request, cancellationToken);
+
+    public async Task EliminarDestinatarioAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.DeleteAsync($"api/destinatarios/{id}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    private async Task<T> GetAsync<T>(string uri, CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.GetAsync(uri, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return (await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken))!;
+    }
+
+    private async Task<T> PostAsync<T>(string uri, object request, CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.PostAsJsonAsync(uri, request, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return (await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken))!;
+    }
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        var message = response.StatusCode switch
+        {
+            HttpStatusCode.NotFound => "El recurso solicitado no existe.",
+            HttpStatusCode.BadRequest => "La API rechazó los datos enviados.",
+            _ => "No fue posible completar la operación en la API."
+        };
+
+        try
+        {
+            var problem = await response.Content.ReadFromJsonAsync<ProblemDetailsDto>(JsonOptions, cancellationToken);
+            message = problem?.Detail ?? problem?.Mensaje ?? problem?.Title ?? message;
+
+            if (problem?.Errors is { Count: > 0 })
+            {
+                message = string.Join(" ", problem.Errors.SelectMany(error => error.Value));
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        throw new ApiException(message, (int)response.StatusCode);
+    }
+}
