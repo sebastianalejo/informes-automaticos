@@ -55,3 +55,11 @@
 **Decisión:** el seed usa una semilla fija (`20261121`), 3 empresas y 5,381 menciones de 75 días.
 
 **Consecuencias:** las demostraciones y pruebas son reproducibles. Los correos apuntan a `Seed:EmailDestino` (por defecto `demo@ipnoticias.test`).
+
+## ADR-09 — Dashboard MVC y latido del worker
+
+**Contexto:** el caso pide mostrar cantidades, ejecuciones recientes, estados y salud de los servicios. El PDF original define un portal Next.js, pero el equipo incorporó un frontend ASP.NET Core MVC (`IpNoticias.Web`).
+
+**Decisión:** el dashboard vive en `IpNoticias.Web` y consume `GET /api/dashboard`. El worker registra un latido cada 10 segundos en `CO_MA_SERVICIO` mediante un `BackgroundService` independiente del procesamiento. La API marca al worker como `EnLinea` si el último latido tiene menos de 30 segundos.
+
+**Consecuencias:** el estado del worker es visible sin exponer un puerto HTTP adicional y sobrevive reinicios. El latido es independiente de la generación, por lo que un informe lento no marca falsamente al worker como caído. El umbral y el intervalo son configurables con `Monitoreo`.

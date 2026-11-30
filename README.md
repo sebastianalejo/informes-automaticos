@@ -10,7 +10,7 @@ El sistema permite configurar informes, programarlos, extraer las menciones, gen
 
 | Capacidad | Implementación |
 |---|---|
-| Configuración de informes | API REST + Swagger |
+| Configuración de informes | API REST + Swagger + dashboard web |
 | Programación diaria y mensual | Worker con zona horaria `America/Lima` |
 | Extracción de menciones | Repositorio sobre datos de demostración (5,381 menciones) |
 | Generación de documentos | Plantilla HTML (Scriban), PDF (QuestPDF) y Excel (ClosedXML) |
@@ -20,9 +20,10 @@ El sistema permite configurar informes, programarlos, extraer las menciones, gen
 | Trazabilidad | Estados, intentos, último error, destinatarios y fechas |
 | Persistencia | SQLite + Dapper con los prefijos del PDF (`CO_MA_*`, `CO_RE_*`) |
 | Almacenamiento | Carpeta local equivalente a DA-01 (PDF, Excel y HTML) |
-| Pruebas | 15 pruebas unitarias y de integración |
+| Monitoreo | Dashboard web, filtros por estado y latido del worker |
+| Pruebas | 28 pruebas unitarias y de integración |
 
-> Alcance acordado: **MVP backend + worker**, sin RabbitMQ, sin portal Next.js y con datos simulados porque no hay acceso a las credenciales ni a las bases CORES/NUMA de la empresa.
+> Alcance acordado: **MVP backend + worker + dashboard web**, sin RabbitMQ, con datos simulados porque no hay acceso a las credenciales ni a las bases CORES/NUMA de la empresa. El portal Next.js del PDF se adaptó a un frontend ASP.NET Core MVC.
 
 ---
 
@@ -30,6 +31,11 @@ El sistema permite configurar informes, programarlos, extraer las menciones, gen
 
 ```
 ┌─────────────────────────────┐
+│  Dashboard web (SW-01)      │   ASP.NET Core MVC
+│  IpNoticias.Web             │
+└──────────────┬──────────────┘
+               │ HTTP (JSON)
+┌──────────────▼──────────────┐
 │  Swagger / API REST         │   SW-02 · .NET 9 + Dapper
 │  IpNoticias.Api             │
 └──────────────┬──────────────┘
@@ -39,7 +45,7 @@ El sistema permite configurar informes, programarlos, extraer las menciones, gen
 └──────────────┬──────────────┘
                │
 ┌──────────────▼──────────────┐
-│  Worker (SW-03)             │   scheduler + procesamiento
+│  Worker (SW-03)             │   scheduler + procesamiento + latido
 │  IpNoticias.Worker          │
 └──────┬───────────┬──────────┘
        │           │
@@ -56,7 +62,8 @@ src/
 ├─ IpNoticias.Application/     Casos de uso, puertos y reglas del flujo
 ├─ IpNoticias.Infrastructure/  SQLite/Dapper, plantillas, PDF, Excel, SMTP, storage
 ├─ IpNoticias.Api/             Minimal API + Swagger
-└─ IpNoticias.Worker/          Scheduler y procesamiento en segundo plano
+├─ IpNoticias.Worker/          Scheduler, procesamiento y latido
+└─ IpNoticias.Web/             Dashboard y administración ASP.NET Core MVC
 tests/IpNoticias.Tests/        xUnit + FluentAssertions
 docs/                          Mapeo de IC y guion de demo
 ```
@@ -86,7 +93,7 @@ dotnet restore
 dotnet build
 ```
 
-Abrir **dos terminales**.
+Abrir **tres terminales**.
 
 **Terminal 1 — API:**
 
@@ -102,7 +109,15 @@ Swagger: <http://localhost:5080/swagger>
 dotnet run --project src/IpNoticias.Worker
 ```
 
-El API crea la base de datos y carga los datos de demostración en el primer arranque. El worker revisa las programaciones cada 30 segundos y procesa la cola cada 5 segundos.
+**Terminal 3 — Dashboard web:**
+
+```bash
+dotnet run --project src/IpNoticias.Web --urls http://localhost:5290
+```
+
+Dashboard: <http://localhost:5290>
+
+El API crea la base de datos y carga los datos de demostración en el primer arranque. El worker revisa las programaciones cada 30 segundos, procesa la cola cada 5 segundos y registra un latido cada 10 segundos.
 
 ### Rutas de datos
 
@@ -124,6 +139,33 @@ IpNoticias.Informes/
 ```
 
 Se puede cambiar con `Datos:Root` en `appsettings.json`.
+
+### Dashboard de monitoreo
+
+Disponible en <http://localhost:5290>:
+
+- Cantidad de **empresas** e **informes** configurados.
+- Totales de ejecuciones **pendientes, enviadas, fallidas y canceladas**.
+- **Ejecuciones recientes** con estado, periodo, intentos y enlaces al PDF/Excel.
+- Filtros por categoría.
+- Estado de **API** y **worker**, con el último latido del worker.
+- Actualización automática cada 15 segundos.
+
+El worker registra su latido cada 10 segundos en `CO_MA_SERVICIO`. La API lo considera en línea si la última señal tiene menos de 30 segundos. Ambos valores se configuran en `Monitoreo`:
+
+```json
+"Monitoreo": {
+  "IntervaloLatidoSegundos": 10,
+  "UmbralWorkerSegundos": 30
+}
+```
+
+Endpoints de monitoreo:
+
+```http
+GET http://localhost:5080/api/dashboard?categoria=todos&limite=20
+GET http://localhost:5080/api/monitoreo/servicios
+```
 
 ---
 
@@ -191,6 +233,8 @@ Cualquier estado no enviado → CANCELADO
 | Método | Ruta | Descripción |
 |---|---|---|
 | GET | `/api/health` | Estado del servicio |
+| GET | `/api/dashboard` | Métricas, ejecuciones recientes y estado de servicios |
+| GET | `/api/monitoreo/servicios` | Estado de la API y latido del worker |
 | GET | `/api/demo/estado` | Conteo de datos de la demo |
 | POST | `/api/demo/reiniciar` | Reinicia datos y archivos |
 | GET/POST | `/api/empresas` | Empresas |
@@ -248,7 +292,7 @@ Plantilla base:            55555555-5555-5555-5555-555555555555
 dotnet test
 ```
 
-Resultado esperado: **15 pruebas superadas**.
+Resultado esperado: **28 pruebas superadas**.
 
 Incluyen:
 
@@ -256,7 +300,9 @@ Incluyen:
 - Cálculo de próxima ejecución y periodos (diario/mensual, zona Lima).
 - Construcción del resumen del informe (porcentajes, fuentes, Top 10).
 - Generación real de PDF, Excel y HTML.
-- **Prueba de integración completa**: SQLite + seed + generación + envío simulado + aprobación.
+- Estado del worker: en línea, sin señal y umbral de latido.
+- Totales del dashboard y filtros por categoría.
+- **Prueba de integración completa**: SQLite + seed + generación + envío simulado + aprobación + dashboard.
 
 ---
 
@@ -286,13 +332,14 @@ Invoke-WebRequest "http://localhost:5080/api/ejecuciones/{id}/pdf" -OutFile "inf
 Ver [`docs/mapeo-ic.md`](docs/mapeo-ic.md). Resumen:
 
 - **SW-02** → `IpNoticias.Api` + `Application` + repositorios Dapper.
-- **SW-03** → `IpNoticias.Worker` + generadores PDF/Excel.
+- **SW-03** → `IpNoticias.Worker` + generadores PDF/Excel + latido.
 - **SW-04** → reemplazado por cola persistente en SQLite (sin RabbitMQ).
 - **SW-05** → `SmtpEmailSender` (MailKit/Gmail).
 - **BD-01** → tabla `CO_MA_MENCION` con datos simulados.
-- **BD-02** → SQLite con tablas `CO_RE_*`.
+- **BD-02** → SQLite con tablas `CO_RE_*` y `CO_MA_SERVICIO`.
 - **DA-01** → `LocalFileStorage`.
-- **SW-01 / HW / RD / EN** → fuera del alcance del MVP.
+- **SW-01** → `IpNoticias.Web` (dashboard y administración MVC).
+- **HW / RD / EN** → fuera del alcance del MVP.
 
 ---
 
@@ -301,10 +348,10 @@ Ver [`docs/mapeo-ic.md`](docs/mapeo-ic.md). Resumen:
 - **RabbitMQ** no se usa: la cola vive en SQLite (`EN_COLA` + `ProximoIntentoEn`). Es suficiente para un worker y sobrevive reinicios.
 - **Playwright** no se usa: el PDF se genera con QuestPDF. La interfaz `IGeneradorDocumentos` permite cambiarlo.
 - **SQLite** reemplaza PostgreSQL/SQL Server. Los repositorios Dapper están aislados para migrar.
-- **Sin autenticación** en la API (MVP). En producción: API key, JWT o el portal Next.js.
+- **Sin autenticación** en la API ni en el dashboard (MVP). En producción: API key, JWT o login.
 - **Un solo worker**: el diseño actual no implementa bloqueo distribuido. Para escalar, usar RabbitMQ y *leases*.
 - **Gmail** tiene límites de envío; en producción corresponde Postfix (SW-05 del PDF).
-- El portal de clientes (SW-01) y la administración visual quedan fuera del MVP; Swagger cubre la operación.
+- El dashboard cubre administración y monitoreo; el portal de clientes con dashboards históricos (SW-01 del PDF) queda como siguiente paso.
 
 ---
 

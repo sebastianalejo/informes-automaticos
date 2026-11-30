@@ -67,6 +67,12 @@ public sealed class InformeRepository : IInformeRepository
         return row is null ? null : Map(row);
     }
 
+    public async Task<int> ContarAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _factory.AbrirAsync(cancellationToken);
+        return await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM CO_RE_INFORME;");
+    }
+
     public async Task CrearAsync(Informe informe, CancellationToken cancellationToken = default)
     {
         await using var connection = await _factory.AbrirAsync(cancellationToken);

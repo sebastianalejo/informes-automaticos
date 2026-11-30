@@ -23,6 +23,13 @@ public interface IEjecucionRepository
         int limite,
         CancellationToken cancellationToken = default);
 
+    Task<TotalesEjecuciones> ObtenerTotalesAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<EjecucionResumen>> ObtenerPorCategoriaAsync(
+        CategoriaEjecucion categoria,
+        int limite,
+        CancellationToken cancellationToken = default);
+
     Task CrearAsync(Ejecucion ejecucion, CancellationToken cancellationToken = default);
 
     Task ActualizarAsync(Ejecucion ejecucion, CancellationToken cancellationToken = default);

@@ -90,4 +90,36 @@ public static class Mapeador
             destinatario.Enviado,
             destinatario.Error,
             destinatario.EnviadoEn);
+
+    public static EstadoServicioResponse ToResponse(EstadoServicio estado)
+        => new(
+            estado.Nombre,
+            estado.Estado,
+            estado.UltimaSenalUtc,
+            estado.SegundosSinSenal,
+            estado.Detalle);
+
+    public static EstadoServiciosResponse ToResponse(EstadoServicios estados)
+        => new(
+            ToResponse(estados.Api),
+            ToResponse(estados.Worker),
+            estados.GeneradoEnUtc);
+
+    public static TotalesEjecucionesResponse ToResponse(TotalesEjecuciones totales)
+        => new(
+            totales.Total,
+            totales.Pendientes,
+            totales.Enviados,
+            totales.Fallidos,
+            totales.Cancelados);
+
+    public static DashboardResponse ToResponse(DashboardResumen resumen)
+        => new(
+            resumen.Empresas,
+            resumen.Informes,
+            ToResponse(resumen.Totales),
+            resumen.Recientes.Select(ToResponse).ToList(),
+            resumen.Listado.Select(ToResponse).ToList(),
+            ToResponse(resumen.Servicios),
+            resumen.GeneradoEnUtc);
 }

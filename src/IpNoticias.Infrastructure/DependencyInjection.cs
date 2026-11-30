@@ -29,6 +29,8 @@ public static class DependencyInjection
 
         services.AddSingleton(configuration.GetSection("Procesamiento").Get<OpcionesProcesamiento>()
             ?? new OpcionesProcesamiento());
+        services.AddSingleton(configuration.GetSection("Monitoreo").Get<OpcionesMonitoreo>()
+            ?? new OpcionesMonitoreo());
         services.AddSingleton(configuration.GetSection("Seed").Get<OpcionesSeed>()
             ?? new OpcionesSeed());
         services.AddSingleton(configuration.GetSection("Smtp").Get<OpcionesSmtp>()
@@ -41,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IProgramacionRepository, ProgramacionRepository>();
         services.AddScoped<IEjecucionRepository, EjecucionRepository>();
         services.AddScoped<IMencionRepository, MencionRepository>();
+        services.AddScoped<IServicioRepository, ServicioRepository>();
 
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.AddSingleton<RenderizadorHtml>();

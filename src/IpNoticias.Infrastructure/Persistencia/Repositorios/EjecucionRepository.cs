@@ -9,6 +9,29 @@ namespace IpNoticias.Infrastructure.Persistencia.Repositorios;
 
 public sealed class EjecucionRepository : IEjecucionRepository
 {
+    private const string SelectResumenes = """
+        SELECT ej.Id,
+               ej.InformeId,
+               i.Nombre AS Informe,
+               i.EmpresaId,
+               e.Nombre AS Empresa,
+               ej.PeriodoDesde,
+               ej.PeriodoHasta,
+               ej.Estado,
+               ej.Origen,
+               ej.Intentos,
+               ej.MaxIntentos,
+               ej.UltimoError,
+               ej.CreadoEn,
+               ej.EnviadoEn,
+               CASE WHEN ej.PdfPath IS NOT NULL AND ej.ExcelPath IS NOT NULL AND ej.HtmlPath IS NOT NULL
+                    THEN 1 ELSE 0 END AS TieneDocumentos
+        FROM CO_RE_EJECUCION ej
+        JOIN CO_RE_INFORME i ON i.Id = ej.InformeId
+        JOIN CO_MA_EMPRESA e ON e.Id = i.EmpresaId
+        WHERE 1 = 1
+        """;
+
     private readonly ISqliteConnectionFactory _factory;
 
     public EjecucionRepository(ISqliteConnectionFactory factory)
@@ -86,29 +109,7 @@ public sealed class EjecucionRepository : IEjecucionRepository
         int limite,
         CancellationToken cancellationToken = default)
     {
-        var sql = new StringBuilder(
-            """
-            SELECT ej.Id,
-                   ej.InformeId,
-                   i.Nombre AS Informe,
-                   i.EmpresaId,
-                   e.Nombre AS Empresa,
-                   ej.PeriodoDesde,
-                   ej.PeriodoHasta,
-                   ej.Estado,
-                   ej.Origen,
-                   ej.Intentos,
-                   ej.MaxIntentos,
-                   ej.UltimoError,
-                   ej.CreadoEn,
-                   ej.EnviadoEn,
-                   CASE WHEN ej.PdfPath IS NOT NULL AND ej.ExcelPath IS NOT NULL AND ej.HtmlPath IS NOT NULL
-                        THEN 1 ELSE 0 END AS TieneDocumentos
-            FROM CO_RE_EJECUCION ej
-            JOIN CO_RE_INFORME i ON i.Id = ej.InformeId
-            JOIN CO_MA_EMPRESA e ON e.Id = i.EmpresaId
-            WHERE 1 = 1
-            """);
+        var sql = new StringBuilder(SelectResumenes);
 
         var parametros = new DynamicParameters();
 
@@ -136,22 +137,52 @@ public sealed class EjecucionRepository : IEjecucionRepository
         await using var connection = await _factory.AbrirAsync(cancellationToken);
         var rows = await connection.QueryAsync<EjecucionResumenRow>(sql.ToString(), parametros);
 
-        return rows.Select(row => new EjecucionResumen(
-            Guid.Parse(row.Id),
-            Guid.Parse(row.InformeId),
-            row.Informe,
-            Guid.Parse(row.EmpresaId),
-            row.Empresa,
-            Db.ParseIso(row.PeriodoDesde),
-            Db.ParseIso(row.PeriodoHasta),
-            (EstadoEjecucion)row.Estado,
-            (OrigenEjecucion)row.Origen,
-            row.Intentos,
-            row.MaxIntentos,
-            row.UltimoError,
-            Db.ParseIso(row.CreadoEn),
-            Db.ParseIsoOpcional(row.EnviadoEn),
-            row.TieneDocumentos != 0)).ToList();
+        return rows.Select(MapResumen).ToList();
+    }
+
+    public async Task<TotalesEjecuciones> ObtenerTotalesAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _factory.AbrirAsync(cancellationToken);
+        var row = await connection.QuerySingleAsync<TotalesRow>(
+            """
+            SELECT COUNT(*) AS Total,
+                   COALESCE(SUM(CASE WHEN Estado IN (0, 1, 2, 3, 4) THEN 1 ELSE 0 END), 0) AS Pendientes,
+                   COALESCE(SUM(CASE WHEN Estado = 5 THEN 1 ELSE 0 END), 0) AS Enviados,
+                   COALESCE(SUM(CASE WHEN Estado = 6 THEN 1 ELSE 0 END), 0) AS Fallidos,
+                   COALESCE(SUM(CASE WHEN Estado = 7 THEN 1 ELSE 0 END), 0) AS Cancelados
+            FROM CO_RE_EJECUCION;
+            """);
+
+        return new TotalesEjecuciones(
+            row.Total,
+            row.Pendientes,
+            row.Enviados,
+            row.Fallidos,
+            row.Cancelados);
+    }
+
+    public async Task<IReadOnlyList<EjecucionResumen>> ObtenerPorCategoriaAsync(
+        CategoriaEjecucion categoria,
+        int limite,
+        CancellationToken cancellationToken = default)
+    {
+        var filtro = categoria switch
+        {
+            CategoriaEjecucion.Pendientes => " AND ej.Estado IN (0, 1, 2, 3, 4)",
+            CategoriaEjecucion.Enviados => " AND ej.Estado = 5",
+            CategoriaEjecucion.Fallidos => " AND ej.Estado = 6",
+            CategoriaEjecucion.Cancelados => " AND ej.Estado = 7",
+            _ => string.Empty
+        };
+
+        var sql = $"{SelectResumenes}{filtro} ORDER BY ej.CreadoEn DESC LIMIT @Limite;";
+
+        await using var connection = await _factory.AbrirAsync(cancellationToken);
+        var rows = await connection.QueryAsync<EjecucionResumenRow>(
+            sql,
+            new { Limite = Math.Clamp(limite, 1, 500) });
+
+        return rows.Select(MapResumen).ToList();
     }
 
     public async Task CrearAsync(Ejecucion ejecucion, CancellationToken cancellationToken = default)
@@ -348,6 +379,23 @@ public sealed class EjecucionRepository : IEjecucionRepository
         ProximoIntentoEn = Db.ParseIsoOpcional(row.ProximoIntentoEn)
     };
 
+    private static EjecucionResumen MapResumen(EjecucionResumenRow row) => new(
+        Guid.Parse(row.Id),
+        Guid.Parse(row.InformeId),
+        row.Informe,
+        Guid.Parse(row.EmpresaId),
+        row.Empresa,
+        Db.ParseIso(row.PeriodoDesde),
+        Db.ParseIso(row.PeriodoHasta),
+        (EstadoEjecucion)row.Estado,
+        (OrigenEjecucion)row.Origen,
+        row.Intentos,
+        row.MaxIntentos,
+        row.UltimoError,
+        Db.ParseIso(row.CreadoEn),
+        Db.ParseIsoOpcional(row.EnviadoEn),
+        row.TieneDocumentos != 0);
+
     private sealed class EjecucionRow
     {
         public string Id { get; set; } = string.Empty;
@@ -386,6 +434,15 @@ public sealed class EjecucionRepository : IEjecucionRepository
         public string CreadoEn { get; set; } = string.Empty;
         public string? EnviadoEn { get; set; }
         public int TieneDocumentos { get; set; }
+    }
+
+    private sealed class TotalesRow
+    {
+        public int Total { get; set; }
+        public int Pendientes { get; set; }
+        public int Enviados { get; set; }
+        public int Fallidos { get; set; }
+        public int Cancelados { get; set; }
     }
 
     private sealed class DestinatarioRow

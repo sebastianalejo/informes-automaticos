@@ -30,6 +30,12 @@ public sealed class EmpresaRepository : IEmpresaRepository
         return row is null ? null : Map(row);
     }
 
+    public async Task<int> ContarAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await _factory.AbrirAsync(cancellationToken);
+        return await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM CO_MA_EMPRESA;");
+    }
+
     public async Task CrearAsync(Empresa empresa, CancellationToken cancellationToken = default)
     {
         await using var connection = await _factory.AbrirAsync(cancellationToken);

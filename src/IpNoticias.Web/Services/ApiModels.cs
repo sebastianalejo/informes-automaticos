@@ -10,6 +10,64 @@ public sealed record CrearEmpresaDto(string? Nombre);
 public sealed record CrearGrupoDto(string? Nombre);
 public sealed record CrearDestinatarioDto(string? Nombre, string? Email);
 
+public sealed record TotalesEjecucionesDto(
+    int Total,
+    int Pendientes,
+    int Enviados,
+    int Fallidos,
+    int Cancelados);
+
+public sealed record EjecucionResumenDto(
+    Guid Id,
+    Guid InformeId,
+    string Informe,
+    Guid EmpresaId,
+    string Empresa,
+    DateTime PeriodoDesde,
+    DateTime PeriodoHasta,
+    string Estado,
+    string Origen,
+    int Intentos,
+    int MaxIntentos,
+    string? UltimoError,
+    DateTime CreadoEn,
+    DateTime? EnviadoEn,
+    bool TieneDocumentos);
+
+public sealed record EstadoServicioDto(
+    string Nombre,
+    string Estado,
+    DateTime? UltimaSenalUtc,
+    int? SegundosSinSenal,
+    string? Detalle);
+
+public sealed record EstadoServiciosDto(
+    EstadoServicioDto Api,
+    EstadoServicioDto Worker,
+    DateTime GeneradoEnUtc);
+
+public sealed record DashboardDto(
+    int Empresas,
+    int Informes,
+    TotalesEjecucionesDto Totales,
+    IReadOnlyList<EjecucionResumenDto> Recientes,
+    IReadOnlyList<EjecucionResumenDto> Listado,
+    EstadoServiciosDto Servicios,
+    DateTime GeneradoEnUtc)
+{
+    public static DashboardDto CrearVacio() => new(
+        0,
+        0,
+        new TotalesEjecucionesDto(0, 0, 0, 0, 0),
+        Array.Empty<EjecucionResumenDto>(),
+        Array.Empty<EjecucionResumenDto>(),
+        new EstadoServiciosDto(
+            new EstadoServicioDto("api", "SinSenal", null, null, "Sin datos"),
+            new EstadoServicioDto("worker", "SinSenal", null, null, "Sin datos"),
+            DateTime.UtcNow),
+        DateTime.UtcNow);
+}
+
 public sealed class ProblemDetailsDto
 {
     public string? Title { get; set; }

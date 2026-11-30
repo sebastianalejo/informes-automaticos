@@ -76,6 +76,7 @@ app.MapGruposEndpoints();
 app.MapPlantillasEndpoints();
 app.MapInformesEndpoints();
 app.MapEjecucionesEndpoints();
+app.MapDashboardEndpoints();
 app.MapDemoEndpoints();
 
 app.Run();

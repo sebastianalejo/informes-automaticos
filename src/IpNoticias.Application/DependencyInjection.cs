@@ -12,6 +12,8 @@ public static class DependencyInjection
         services.AddScoped<ProcesadorEjecucion>();
         services.AddScoped<ServicioInformes>();
         services.AddScoped<ServicioEjecuciones>();
+        services.AddScoped<ServicioMonitoreo>();
+        services.AddScoped<ServicioDashboard>();
 
         return services;
     }
